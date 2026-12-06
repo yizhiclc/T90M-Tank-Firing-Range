@@ -225,6 +225,36 @@ select{font:inherit;background:#15181c;color:var(--txt);border:1px solid var(--l
 #replay .flt{background:rgba(3,13,21,.62);font-family:var(--mono);letter-spacing:.14em;font-size:12px;box-shadow:0 0 10px rgba(86,220,255,.15)}
 @media (max-height:760px){#hd-graph{height:90px}#hd-tele .hh.sub{display:none}}
 
+/* firing mode (82_gunner.js): eyepiece, dust, tracer, reticle, readouts */
+#gun{position:absolute;inset:0;display:none;pointer-events:none}
+#gun.show{display:block}
+#gunDust{position:absolute;inset:0;opacity:0;background:radial-gradient(ellipse 90% 70% at 50% 108%,rgba(118,96,66,.97),rgba(126,104,74,.72) 42%,rgba(126,104,74,0) 78%)}
+#gunFx{position:absolute;left:0;top:0;width:100%;height:100%}
+#gunMask{position:absolute;border-radius:50%;box-shadow:0 0 0 200vmax #030404,inset 0 0 46px 18px rgba(0,0,0,.88)}
+#gun.full #gunMask{border-radius:0;box-shadow:inset 0 0 190px 60px rgba(0,0,0,.72)}
+#gunFrame{position:absolute}
+#gunRet{position:absolute;left:0;top:0;width:100%;height:100%;overflow:visible;filter:drop-shadow(0 0 1.2px rgba(0,0,0,.95))}
+#gunRet text{font:11px var(--mono);fill:#ff6a48;stroke:none}
+#gun .gr{position:absolute;font-family:var(--mono);font-size:12px;line-height:1.5;color:#ffb89a;text-shadow:0 0 3px #000,0 0 6px #000,0 0 1px #000;white-space:nowrap}
+#gun .gr b{display:block;font-size:18px;font-weight:600;color:#ffd7c2;letter-spacing:.04em}
+#gun .gr span{display:block}
+#gun .tl{left:21%;top:12%}#gun .tr{right:21%;top:12%;text-align:right}
+#gun .bl{left:20%;bottom:15%}#gun .br{right:20%;bottom:15%;text-align:right}
+#gun .bc{left:50%;bottom:6%;transform:translateX(-50%);color:#ffd7c2;letter-spacing:.12em}
+#gun .bl i{display:block;font-style:normal;color:#ffc233}
+#gun .br b{font-size:13px}#gun .br em{font-style:normal}
+#gun .v-ok{color:#7dff8a}#gun .v-warn{color:#ffd166}#gun .v-bad{color:#ff6a5a}#gun .v-rico{color:#c3a6ff}
+body.gunner #reticle{display:none!important}
+/* following the round (gunFly): the panels step aside as in the replay, a caption with the distance left and the time scale */
+#hud.gfly #left,#hud.gfly #right,#hud.gfly #hint,#hud.gfly #hist,#hud.gfly #top .brand,#hud.gfly #modes{opacity:0!important;pointer-events:none}
+#hud.gfly #left *,#hud.gfly #right *,#hud.gfly #modes button{pointer-events:none!important}
+#hud.gfly .topr{opacity:.5}
+#gunCap{position:absolute;left:50%;top:76px;transform:translateX(-50%);font-family:var(--mono);font-size:12.5px;letter-spacing:.22em;color:#a6f2ff;text-shadow:0 0 10px rgba(56,200,255,.6),0 0 2px #000;opacity:0;transition:opacity .25s;white-space:nowrap}
+#gunCap.on{opacity:1}
+.btnGun.on{background:linear-gradient(180deg,rgba(255,74,42,.42),rgba(255,74,42,.16));border-color:#ff5a3a;color:#fff}
+.gunsec{margin-top:10px;padding-top:8px;border-top:1px solid var(--line)}
+.gunsec .tog{flex:1 1 auto!important}
+
 /* help + toast */
 #help{position:absolute;inset:0;display:none;background:rgba(0,0,0,.72);align-items:center;justify-content:center;z-index:60}
 #help.on{display:flex}#help .box{width:min(720px,92vw);background:#0d1013;border:1px solid var(--line);padding:22px 28px;line-height:1.8;font-size:13px;pointer-events:auto}
@@ -245,6 +275,11 @@ select{font:inherit;background:#15181c;color:var(--txt);border:1px solid var(--l
 <body>
 <canvas id="gl" tabindex="0"></canvas>
 <div id="hud">
+  <div id="gun"><div id="gunDust"></div><canvas id="gunFx"></canvas><div id="gunMask"></div>
+    <div id="gunFrame"><svg id="gunRet" xmlns="http://www.w3.org/2000/svg"></svg>
+      <div class="gr tl"><b id="gMag"></b><span id="gFov"></span></div><div class="gr tr"><b id="gRng"></b><span id="gDist"></span></div>
+      <div class="gr bl"><b id="gAmmo"></b><span id="gPen"></span><i id="gWarn"></i></div><div class="gr br" id="gTgt"></div><div class="gr bc" id="gState"></div></div></div>
+  <div id="gunCap"></div>
   <header id="top">
     <div class="brand"><div class="logo"></div><div><div class="name">T-90M · PRORYV-3</div><div class="sub">装甲防护分析 / 穿透损伤模拟器 · 程序化重建</div></div></div>
     <nav id="modes">
@@ -252,7 +287,7 @@ select{font:inherit;background:#15181c;color:var(--txt);border:1px solid var(--l
       <button data-mode="xray">X-RAY 透视</button>
       <button data-mode="armor">装甲分析图</button>
     </nav>
-    <div class="topr"><button id="btnSnd" title="音效开关 (M)">音效 开</button><label class="vol" title="音量 (按 - / = 调节)">音量<input type="range" id="sVol" min="0" max="100" step="1" value="100"><span class="val" id="vVol">100%</span></label><button id="btnHelp">帮助 ?</button></div>
+    <div class="topr"><button class="btnGun" title="开炮模式：视角移到发射位置，透过炮镜瞄准、手动开火 (G)">开炮模式</button><button id="btnSnd" title="音效开关 (M)">音效 开</button><label class="vol" title="音量 (按 - / = 调节)">音量<input type="range" id="sVol" min="0" max="100" step="1" value="100"><span class="val" id="vVol">100%</span></label><button id="btnHelp">帮助 ?</button></div>
   </header>
 
   <aside id="left" class="panel">
@@ -284,7 +319,13 @@ select{font:inherit;background:#15181c;color:var(--txt);border:1px solid var(--l
     <div class="body">
       <div class="shtabs" id="shtabs"></div>
       <div class="shells" id="shells"></div>
-      <div class="row" style="margin-top:10px"><label>交战距离</label><input type="range" id="sRange" min="0" max="3000" step="50" value="1000"><span class="val" id="vRange" style="flex-basis:58px">1000 m</span></div>
+      <div class="row" style="margin-top:10px" title="穿深按这个距离计算；开炮模式里也是射手离车辆的距离"><label>交战距离</label><input type="range" id="sRange" min="0" max="3000" step="50" value="1000"><span class="val" id="vRange" style="flex-basis:58px">1000 m</span></div>
+      <div class="gunsec">
+        <div class="row"><button class="btnGun" style="flex:1" title="视角移到发射位置 (交战距离外)，透过炮镜瞄准、手动开火 (G)">开炮模式 · 炮镜 (G)</button></div>
+        <div class="row" title="炮镜放大倍率 1–30× (开炮模式里用滚轮或 Z 键)"><label>放大倍率</label><input type="range" id="sMag" min="0" max="1000" step="1" value="731"><span class="val" id="vMag">12×</span></div>
+        <div class="row" title="1 倍时的视场角；倍率越高视场越窄 (当前视场显示在炮镜左上角)"><label>炮镜视场</label><input type="range" id="sFov" min="20" max="70" step="1" value="45"><span class="val" id="vFov">45°</span></div>
+        <div class="row"><label class="tog" title="关掉后整个屏幕都是炮镜画面"><input type="checkbox" id="cRound" checked> 圆形目镜</label><label class="tog" title="开：镜头跟着炮弹飞，接近目标时减速，接上慢动作回放的运镜；关：在炮镜里看曳光弹，命中即显示毁伤结果 (历史记录里仍可回放)"><input type="checkbox" id="cGunReplay" checked> 跟随炮弹 + 慢放</label></div>
+      </div>
       <div class="stat" id="stat"></div>
     </div>
   </aside>
@@ -337,6 +378,7 @@ select{font:inherit;background:#15181c;color:var(--txt);border:1px solid var(--l
       <div><kbd>C</kbd> 自动运镜 / 自由视角</div><div><kbd>Esc</kbd> 退出模拟 (保留毁伤外观)</div>
       <div><kbd>V</kbd> 跳到结束并显示毁伤外观</div><div><kbd>Shift</kbd>+<kbd>R</kbd> 修复车辆 / 清除弹痕</div>
       <div><kbd>M</kbd> 音效开关</div><div><kbd>-</kbd><kbd>=</kbd> 音量 (右上角滑块，回放时也在)</div>
+      <div><kbd>G</kbd> 开炮模式 (炮镜视角，Esc 退出)</div><div><kbd>拖拽</kbd> 瞄准 · <kbd>滚轮</kbd><kbd>Z</kbd> 倍率 · <kbd>T</kbd> 对准目标</div>
     </div>
     <p style="margin:14px 0 4px;color:#9aa5ad">炮弹、短号导弹和 RPG 的弹道就是视线方向：旋转视角、旋转车体或抬升炮管，可改变入射角。标枪 (攻顶)、冰雹火箭弹、航弹和铁坨从上方落下：鼠标指向的点就是落点，它们按视线的水平方向以各自的俯冲角砸下来。装甲厚度按三维体积的真实视线长度(LOS)计算，含复合装甲、Relikt 反应装甲、弹种法线化、过匹配、跳弹概率与车内破片/引信延时/弹药殉爆等过程。</p>
     <p style="margin:6px 0 0;color:#9aa5ad">累积毁伤 (左侧面板，默认开)：连续射击时每一发都打在之前留下的毁伤上 — 阵亡的乘员、损毁的模块、殉爆或烧光的弹架、飞出的炮塔都保留；打在旧弹孔上几乎没有阻力，弹孔周围的裂纹区和弹坑底部更薄，两发单独打不穿的炮弹打在同一点上可以打穿。鼠标指向车旁的地面可以打近失弹：炸药弹在地面爆炸，破片和冲击波打坏附件、履带和观瞄，离得越近越严重，地上留下弹坑；动能弹落地没有毁伤。修复车辆清除全部毁伤。</p>

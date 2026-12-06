@@ -24,7 +24,7 @@ const VS_NEAR_MAX = 40;                    // m from the hull: a ground impact c
 
 /* ------------------------------ the ground and near misses ------------------------------ */
 /** the untouched floor under world (x, z): the turntable / firing pad (0.12 m), the hangar floor or the outdoor terrain (flat within 16 m) */
-function vsGroundBase(x, z) { const r2 = x * x + z * z; if (r2 < 6.85 * 6.85) return 0.12; return APP.venue === 'range' && r2 > 256 && typeof rgHeight === 'function' ? rgHeight(x, z) : 0; }
+function vsGroundBase(x, z) { const r2 = x * x + z * z; if (r2 < 6.85 * 6.85) return 0.12; return APP.venue !== 'range' || r2 <= 256 ? 0 : RANGE.field ? rgFieldHeight(x, z) : rgHeight(x, z); }     // (RANGE.field: the open plain of the firing mode, 51_range.js)
 /** ... with the craters dug into it */
 function vsGround(x, z) { let h = vsGroundBase(x, z); for (const c of VS.pits) { const d = Math.hypot(x - c.w.x, z - c.w.z); if (d < c.R * 1.45) h += vsPitProfile(c, d / c.R); } return h; }
 /** where the line (o, d) first meets the ground: { t, p } or null (it climbs away) */

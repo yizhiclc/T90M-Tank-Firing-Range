@@ -357,10 +357,12 @@ function drawDiagram(cv, e) {
 function updateHover() {
   const A = APP, H = HOVER, tip = $('#hover'), ret = $('#reticle'), lab = $('#anglelabel');
   const hide = () => { tip.style.display = 'none'; ret.style.display = 'none'; lab.style.display = 'none'; if (H.group) H.group.visible = false; H.e = null; };
-  if (REPLAY.active || !H.mouse.inside || (RIG.drag && RIG.drag.moved)) { hide(); return; }
-  const nd = new Vector2(H.mouse.x / A.width * 2 - 1, -(H.mouse.y / A.height) * 2 + 1);
+  const gun = GUN.on;                                               // the firing mode: the reticle in the middle of the sight is the pointer (82_gunner.js)
+  if (REPLAY.active || (!gun && (!H.mouse.inside || (RIG.drag && RIG.drag.moved))) || (gun && (RIG.override || GUN.busy))) { hide(); return; }
+  const nd = gun ? new Vector2(0, 0) : new Vector2(H.mouse.x / A.width * 2 - 1, -(H.mouse.y / A.height) * 2 + 1);
   H.ray.setFromCamera(nd, A.camera);
-  const o = H.ray.ray.origin.clone(), d = H.ray.ray.direction.clone();
+  let o = H.ray.ray.origin.clone(); const d = H.ray.ray.direction.clone();
+  if (gun) { const nr = gunNear(o, d); if (!nr) { hide(); return; } o = nr.o; }      // km away: the line starts near the vehicle (the hit tests reach 120 / 400 m)
   const ray = shotRay(o, d, A.shell);                             // top attack / rocket / bomb / iron lump: their own line down onto the aimed point
   const e = ray && analyzeRay(ray.o, ray.d, A.shell, A.range);
   if (!e) { if (!nearHover(o, d, ray)) hide(); return; }          // the ground beside the vehicle: a near miss
@@ -390,6 +392,7 @@ function updateHover() {
       <div class="hint">${A.shell.launch === 'drop' ? '点击投放' : '点击开火'} · 进入慢动作穿透模拟</div>`;
     drawDiagram($('canvas', tip), e);
   }
+  if (gun) { tip.style.display = 'none'; ret.style.display = 'none'; lab.style.display = 'none'; return; }      // the sight shows its own readout
   tip.style.display = 'block'; ret.style.display = 'block';
   ret.style.left = H.mouse.x + 'px'; ret.style.top = H.mouse.y + 'px';
   ret.style.borderColor = ({ ok: '#58d66a', warn: '#ffc233', bad: '#ff5a48', rico: '#a58bff' })[verdictClass(e.verdict)];
@@ -420,6 +423,7 @@ function nearHover(o, d, ray) {
       <div class="verdict v-${boom && Z < 2.2 ? 'warn' : 'bad'}">${fx}</div>
       <div class="hint">${sh.launch === 'drop' ? '点击投放' : '点击开火'} · 近失弹${boom ? '落地爆炸' : ''}${VS.on ? ' · 毁伤会累积' : ''}</div>`;
   }
+  if (GUN.on) { tip.style.display = 'none'; ret.style.display = 'none'; lab.style.display = 'none'; return true; }
   tip.style.display = 'block'; ret.style.display = 'block'; lab.style.display = 'none';
   ret.style.left = H.mouse.x + 'px'; ret.style.top = H.mouse.y + 'px'; ret.style.borderColor = boom ? '#ffb35a' : '#9aa5ad';
   const tw = tip.offsetWidth, th = tip.offsetHeight; let x = H.mouse.x + 26, y = H.mouse.y + 16;
@@ -491,7 +495,8 @@ function onReplayTick(T, rep) {
   sm.textContent = 'SLOW MOTION  ×' + (k >= 0.1 ? k.toFixed(2) : k.toExponential(1).replace('e-', 'e−'));
   REPLAY.slowmo = sm.style.display === 'block'; SFX.setSlow(REPLAY.slowmo);
   const launch = rep.shell.launch;                                 // gun report / rocket motor / the whistle of a falling bomb or lump
-  if (REPLAY.playing && !UI.firedAt && T < 0.25) { UI.firedAt = true; launch === 'rocket' ? SFX.rocket() : launch === 'drop' ? SFX.whistle() : launch === 'drone' ? SFX.drone() : launch === 'throw' ? SFX.toss() : launch === 'none' ? 0 : SFX.fire(); }
+  if (T > 0.3 && UI.quietLaunch === rep) UI.quietLaunch = null;                   // a shot followed from the gun sight was heard at the muzzle already (82_gunner.js)
+  if (REPLAY.playing && !UI.firedAt && T < 0.25 && UI.quietLaunch !== rep) { UI.firedAt = true; launch === 'rocket' ? SFX.rocket() : launch === 'drop' ? SFX.whistle() : launch === 'drone' ? SFX.drone() : launch === 'throw' ? SFX.toss() : launch === 'none' ? 0 : SFX.fire(); }
   if (REPLAY.playing && !UI.whooshAt && T > 0.35 && T < 0.9) { UI.whooshAt = true; if (!launch) SFX.whoosh(); }
   if (T < 0.12) { UI.firedAt = false; UI.whooshAt = false; }
   const tbk = rep.turretBlow;
@@ -615,7 +620,7 @@ function initUI() {
   bind('#sPitch', '#vPitch', x => x + '°', x => { APP.pose.g.hullPitch = -x * DEG; });
   bind('#sTur', '#vTur', x => x + '°', x => { APP.pose.g.turretYaw = x * DEG; });
   bind('#sGun', '#vGun', x => x + '°', x => { APP.pose.g.gunElev = x * DEG; });
-  bind('#sRange', '#vRange', x => x + ' m', x => { APP.range = x; renderStat(); updateOverlayUniforms(); HOVER.key = ''; });
+  bind('#sRange', '#vRange', x => x + ' m', x => { APP.range = x; renderStat(); updateOverlayUniforms(); HOVER.key = ''; if (GUN.on) gunPlace(true); });      // (the firing mode: the shooter walks out / in, 82_gunner.js)
   // cams
   $$('.cams button').forEach(b => b.addEventListener('click', () => {
     const y = APP.pose.g.hullYaw, R = RIG; R.gTarget.set(0, 1.25, 0.2);
@@ -647,7 +652,7 @@ function initUI() {
   const seek = (e) => { const r = tl.getBoundingClientRect(); const u = clamp((e.clientX - r.left) / r.width, 0, 1); REPLAY.playing = false; seekReplay(u * REPLAY.rep.T_total); onReplayTick(REPLAY.T, REPLAY.rep); };
   tl.addEventListener('pointerdown', e => { drag = true; tl.setPointerCapture(e.pointerId); seek(e); });
   tl.addEventListener('pointermove', e => { if (drag) seek(e); }); tl.addEventListener('pointerup', () => { drag = false; });
-  Bus.on('replay:start', rep => { ammoVisual(rep.rounds); SFX.fireStop(); UI.firedAt = false; UI.whooshAt = false; $('#hud').classList.add('rp'); $('#replay').style.display = 'block'; requestAnimationFrame(() => $('#replay').classList.add('on')); $('#rp-top').style.display = 'block'; buildReplayUI(rep); $('#hint').style.opacity = 0; $('#left').style.opacity = 0.0; $('#right').style.opacity = 0.0; $('#left').style.pointerEvents = $('#right').style.pointerEvents = 'none'; $('#hover').style.display = 'none'; $$('#hist .chip').forEach(c => c.classList.toggle('on', rep._chip === c)); $('#rpCam').classList.toggle('on', REPLAY.auto); $('#rpCam').textContent = '运镜: ' + (REPLAY.auto ? '自动' : '自由'); onReplayTick(0, rep); });
+  Bus.on('replay:start', rep => { ammoVisual(rep.rounds); SFX.fireStop(); UI.firedAt = false; UI.whooshAt = false; $('#hud').classList.add('rp'); $('#replay').style.display = 'block'; requestAnimationFrame(() => $('#replay').classList.add('on')); $('#rp-top').style.display = 'block'; buildReplayUI(rep); $('#hint').style.opacity = 0; $('#left').style.opacity = 0.0; $('#right').style.opacity = 0.0; $('#left').style.pointerEvents = $('#right').style.pointerEvents = 'none'; $('#hover').style.display = 'none'; $$('#hist .chip').forEach(c => c.classList.toggle('on', rep._chip === c)); $('#rpCam').classList.toggle('on', REPLAY.auto); $('#rpCam').textContent = '运镜: ' + (REPLAY.auto ? '自动' : GUN.on ? '炮镜' : '自由'); onReplayTick(0, rep); });
   Bus.on('replay:tick', onReplayTick);
   Bus.on('replay:close', () => { ammoVisual(); if (!AFTER.active) SFX.fireStop(); SFX.setSlow(false); $('#hud').classList.remove('rp'); $('#replay').classList.remove('on'); setTimeout(() => { if (!REPLAY.active) { $('#replay').style.display = 'none'; } }, 520); $('#rp-mods').style.display = 'none'; $('#rp-top').style.display = 'none'; $('#slow').style.display = 'none'; $('#hint').style.opacity = 1; $('#left').style.opacity = 1; $('#right').style.opacity = 1; $('#left').style.pointerEvents = $('#right').style.pointerEvents = 'auto'; APP.fin.uniforms.uFlash.value = 0; APP.fin.uniforms.uCA.value = 0; setMode(APP.mode); });
   Bus.on('camuser', () => { if (REPLAY.active && REPLAY.auto && RIG.drag && RIG.drag.moved) { toggleCamMode(false); } });
@@ -655,7 +660,7 @@ function initUI() {
   Bus.on('pointermove', e => { HOVER.mouse.x = e.clientX; HOVER.mouse.y = e.clientY; HOVER.mouse.inside = true; });
   Bus.on('pointerleave', () => { HOVER.mouse.inside = false; });
   Bus.on('pointerdown', e => { HOVER.mouse.x = e.clientX; HOVER.mouse.y = e.clientY; HOVER.mouse.inside = true; });
-  Bus.on('click', e => { if (REPLAY.active) return; HOVER.mouse.x = e.clientX; HOVER.mouse.y = e.clientY; updateHover(); if (HOVER.e) fireShot(HOVER.o, HOVER.d); });
+  Bus.on('click', e => { if (GUN.on) { if (!RIG.override) gunFire(); return; } if (REPLAY.active) return; HOVER.mouse.x = e.clientX; HOVER.mouse.y = e.clientY; updateHover(); if (HOVER.e) fireShot(HOVER.o, HOVER.d); });
   buildHoverGizmo();
   APP.onFrame.push(() => updateHover());
   // keyboard
@@ -663,6 +668,7 @@ function initUI() {
     if (e.target && /INPUT|SELECT|TEXTAREA/.test(e.target.tagName) && e.key.length === 1 && !/[ ]/.test(e.key)) { }
     const k = e.key;
     if (e.target && e.target.id === 'sVol' && /^(Arrow|Page|Home|End)/.test(k)) return;      // the focused volume slider uses these itself
+    if (gunKey(e)) return;                                                                      // G, and the firing mode's own keys (82_gunner.js)
     if ((k === '-' || k === '_' || k === '=' || k === '+') && !e.ctrlKey && !e.metaKey && !e.altKey) { setVolume(Math.round(SFX.vol * 10 + (k === '-' || k === '_' ? -1 : 1)) / 10, true); volHint(); return; }      // (Ctrl +/- stay the browser's zoom)
     if (e.shiftKey && /^Digit[0-9]$/.test(e.code || '')) { const d = +e.code.slice(5); selectShell(d === 0 ? 17 : 7 + d); return; }     // Shift+1-9, 0: the rounds after the first 8
     if (k === '[' || k === ']') { const n = SHELLS.length, i = SHELLS.indexOf(APP.shell); selectShell(((i + (k === ']' ? 1 : -1)) % n + n) % n); return; }     // step through all of them
@@ -682,7 +688,7 @@ function initUI() {
       case '?': case 'h': case 'H': $('#help').classList.toggle('on'); break;
     }
   });
-  renderStat(); updateOverlayUniforms();
+  renderStat(); updateOverlayUniforms(); initGunner();
   setTimeout(() => toast('悬停装甲查看实时分析 · 点击开火', 3200), 600);
 }
 function closeReplayUI() { closeReplay(); }
@@ -701,5 +707,5 @@ function toggleCamMode(force) {
     RIG.gAz = RIG.az = Math.atan2(off.x, off.z); RIG.gEl = RIG.el = Math.asin(clamp(off.y / Math.max(off.length(), 1e-3), -1, 1)); RIG.gFov = RIG.fov = APP.camera.fov;
     RIG.override = null;
   }
-  $('#rpCam').classList.toggle('on', R.auto); $('#rpCam').textContent = '运镜: ' + (R.auto ? '自动' : '自由');
+  $('#rpCam').classList.toggle('on', R.auto); $('#rpCam').textContent = '运镜: ' + (R.auto ? '自动' : GUN.on ? '炮镜' : '自由');
 }

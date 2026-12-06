@@ -427,7 +427,7 @@ function startReplay(rep, opts = {}) {
   R.rep = rep; R.active = true; R.T = 0; R.playing = true; R.finished = false; R.speed = opts.speed || R.speed || 1;
   R.prevMode = APP.mode; R.prevXray = APP.xrayGoal;
   R.group.visible = true;
-  R.camStart = { pos: APP.camera.position.clone(), target: RIG.target.clone(), fov: APP.camera.fov };
+  R.camStart = GUN.on ? gunReplayStart(rep) : { pos: APP.camera.position.clone(), target: RIG.target.clone(), fov: APP.camera.fov };      // (from the gun sight, km away: start behind the round, 82_gunner.js)
   buildParticles(rep);
   // shell model
   if (R.shellModel) { R.bodyGroup.remove(R.shellModel); R.shellModel.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }); }
@@ -660,7 +660,7 @@ function applyReplay(T) {
   /* x-ray ramps in as the shell approaches (not in the aftermath view: there X-ray is the user's choice again) */
   if (!R.aftermath) {
     if (rep.mega === undefined) rep.mega = rep.fx.some(f => f.kind === 'megaBlast');
-    if (rep.mega) { if (APP.xrayGoal > 0) setXrayGoal(0); }        // a heavy bomb: what matters is outside (the vehicle thrown, the turret flying, the crater) - no X-ray
+    if (rep.mega || (GUN.on && !R.auto)) { if (APP.xrayGoal > 0) setXrayGoal(0); }        // a heavy bomb: what matters is outside (the vehicle thrown, the turret flying, the crater) - no X-ray; nor through the gun sight
     else {
       if (T > 0.25 && APP.xrayGoal < 1) setXrayGoal(1);
       if (T < 0.15 && R.prevXray < 0.5) setXrayGoal(0);

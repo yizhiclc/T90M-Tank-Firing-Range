@@ -90,6 +90,8 @@ function rigApply(dt) {
     rgCamFloor(cam.position);
     cam.lookAt(R.override.target);
     if (cam.isPerspectiveCamera && Math.abs(cam.fov - R.override.fov) > 0.01) { cam.fov = R.override.fov; cam.updateProjectionMatrix(); }
+  } else if (GUN.on && cam.isPerspectiveCamera) {
+    gunCamApply(cam, dt);                                                           // the firing mode: the gun sight at the firing position (82_gunner.js)
   } else {
     const ce = Math.cos(R.el);
     cam.position.set(R.target.x + R.dist * Math.sin(R.az) * ce, R.target.y + R.dist * Math.sin(R.el), R.target.z + R.dist * Math.cos(R.az) * ce);
@@ -103,6 +105,7 @@ function rigApply(dt) {
       if (cam.top !== hh || Math.abs(cam.right - hh * as) > 1e-5) { cam.top = hh; cam.bottom = -hh; cam.right = hh * as; cam.left = -hh * as; cam.updateProjectionMatrix(); }
     } else if (Math.abs(cam.fov - R.fov) > 0.01) { cam.fov = R.fov; cam.updateProjectionMatrix(); }
   }
+  if (cam.isPerspectiveCamera) gunPlanes(cam, GUN.on && !R.override);              // near / far for a sight looking km down the range, and the open field's haze
   APP.shake *= Math.exp(-6 * dt);
   cam.updateMatrixWorld();
 }
@@ -114,18 +117,19 @@ function setupInput(canvas) {
   canvas.addEventListener('pointerdown', e => {
     canvas.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
     R.drag = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, btn: e.button, t: performance.now(), moved: false, shift: e.shiftKey };
-    if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pinch0 = Math.hypot(a.x - b.x, a.y - b.y); dist0 = R.gDist; R.drag.moved = true; }
+    if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pinch0 = Math.hypot(a.x - b.x, a.y - b.y); dist0 = GUN.on ? GUN.gMag : R.gDist; R.drag.moved = true; }
     Bus.emit('pointerdown', e);
   });
   canvas.addEventListener('pointermove', e => {
     if (ptrs.has(e.pointerId)) ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
     Bus.emit('pointermove', e);
     const d = R.drag; if (!d) return;
-    if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; const nd = Math.hypot(a.x - b.x, a.y - b.y); R.gDist = clamp(dist0 * pinch0 / Math.max(nd, 1), R.minD, R.maxD); return; }
+    if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; const nd = Math.hypot(a.x - b.x, a.y - b.y); if (GUN.on) gunSetMag(dist0 * Math.max(nd, 1) / Math.max(pinch0, 1)); else R.gDist = clamp(dist0 * pinch0 / Math.max(nd, 1), R.minD, R.maxD); return; }
     const dx = e.clientX - d.x, dy = e.clientY - d.y; d.x = e.clientX; d.y = e.clientY;
     if (Math.hypot(e.clientX - d.sx, e.clientY - d.sy) > 5) d.moved = true;
     if (!d.moved) return;
     R.lastInput = performance.now(); Bus.emit('camuser');
+    if (GUN.on && !R.override) { gunDrag(dx, dy); return; }                       // the firing mode: a drag lays the sight (82_gunner.js)
     if (d.btn === 2 || d.btn === 1 || d.shift) {
       const cam = APP.camera, s = R.dist * 0.0014;
       const right = new Vector3().setFromMatrixColumn(cam.matrixWorld, 0), up = new Vector3().setFromMatrixColumn(cam.matrixWorld, 1);
@@ -143,7 +147,7 @@ function setupInput(canvas) {
   };
   canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
   canvas.addEventListener('pointerleave', e => Bus.emit('pointerleave', e));
-  canvas.addEventListener('wheel', e => { e.preventDefault(); R.lastInput = performance.now(); Bus.emit('camuser'); R.gDist = clamp(R.gDist * Math.exp(e.deltaY * 0.0011), R.minD, R.maxD); }, { passive: false });
+  canvas.addEventListener('wheel', e => { e.preventDefault(); if (GUN.on && !R.override) { gunZoom(e.deltaY); return; } R.lastInput = performance.now(); Bus.emit('camuser'); R.gDist = clamp(R.gDist * Math.exp(e.deltaY * 0.0011), R.minD, R.maxD); }, { passive: false });
 }
 
 /* ---------------------------- pose / x-ray control ----------------------------- */
@@ -286,6 +290,7 @@ function setStudio(on, bg) {
     returns a Promise that resolves after `frames` rendered frames (default 3). */
 function inspect(o = {}) {
   const A = APP, R = RIG;
+  if (GUN.on && !o.gun) gunExit();                                    // a scripted view (shot tools, recorder) leaves the firing mode
   const hud = $('#hud'); if (o.hud !== undefined && hud) hud.style.display = o.hud ? '' : 'none';
   if (o.venue) setVenue(o.venue);
   if (o.studio !== undefined) setStudio(!!o.studio, o.bg);
@@ -378,7 +383,7 @@ async function boot() {
     A.ready = true;
     setTimeout(warmShaders, 900);                                    // compile what the first shot needs, in the background
     // small scripting / debugging API
-    window.ARMORLAB = { APP, RIG, TANK, ATT, inspect, settle, INSPECT, GARAGE, MAT, TK, REPLAY, SFX, SHELLS, THREE, simulateShot, analyzeRay, fireShot, shotRay, collectHits, attackText, contactBreachT, bluntPen, pigCap, pigPunch, pigCrater, PIG, setAmmoLoad, AMMO_LOADS, setVenue, RANGE, VS, vsReset, setCumulative, vsScarAt, vsNearMiss, vsGroundHit, vsHullDist, vsSummary, vsText, VS_TUNE, vsBlastLoad, vsThrowSim, vsPitFor, vsGroundWith, startReplay, closeReplay, seekReplay, restartReplay, toggleReplay, setMode, selectShell, setSkirts, setEraEnabled, applyPaint, setQuality,
+    window.ARMORLAB = { APP, RIG, TANK, ATT, inspect, settle, INSPECT, GARAGE, MAT, TK, REPLAY, SFX, GUN, gunEnter, gunExit, gunFire, gunAimAt, gunSetMag, gunLase, gunCentre, SHELLS, THREE, simulateShot, analyzeRay, fireShot, shotRay, collectHits, attackText, contactBreachT, bluntPen, pigCap, pigPunch, pigCrater, PIG, setAmmoLoad, AMMO_LOADS, setVenue, RANGE, VS, vsReset, setCumulative, vsScarAt, vsNearMiss, vsGroundHit, vsHullDist, vsSummary, vsText, VS_TUNE, vsBlastLoad, vsThrowSim, vsPitFor, vsGroundWith, startReplay, closeReplay, seekReplay, restartReplay, toggleReplay, setMode, selectShell, setSkirts, setEraEnabled, applyPaint, setQuality,
       Solid, makePlate, makeSolidFromPoints, surfaceAt, solidGeometry, refreshToggles, updateSolidsWorld, PAINTS, U, bodyStateAt, AFTER, afEnterView, afRepair, showAftermath, afUpdate, afPlan, makeDamageMark, BR, DB, brPlanShot, brBegin, brAt, brFlush, brClear, brPrep, brBake, brUnbake, brBakeStep, DG, dgPlanShot, dgBuild, dgAt, dgClear, dgCoplanar, dgFrame,   // geometry / paint / replay / aftermath helpers for --eval debugging
       /** one-line report of a solid: ARMORLAB.describe('glacis') */
       describe(id) { const s = TANK.solidById[id]; if (!s) return null; return { id: s.id, cn: s.cn, part: s.part, group: s.group, type: s.type, kind: s.kind, t: s.tNom, q: s.q, faces: s.faces.length, bounds: [s.bounds.min.toArray().map(v => +v.toFixed(3)), s.bounds.max.toArray().map(v => +v.toFixed(3))] }; },

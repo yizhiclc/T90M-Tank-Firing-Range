@@ -190,12 +190,12 @@ function buildRange(scene, renderer) {
   {
     const R = 6.85, top = new Mesh(new CircleGeometry(R, 72), MAT.rgPad); top.rotation.x = -PI / 2; top.position.y = 0.12;
     { const u = top.geometry.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, (u.getX(i) - 0.5) * 2 * R / 4 + 0.5, (u.getY(i) - 0.5) * 2 * R / 4 + 0.5); }   // 4 m joint grid, centred
-    top.receiveShadow = true; G.add(top);
-    const side = new Mesh(new CylinderGeometry(R, R + 0.12, 0.12, 72, 1, true), MAT.rgPad); side.position.y = 0.06; side.receiveShadow = true; G.add(side);
+    top.receiveShadow = true; top.userData.rgKeep = true; G.add(top);                              // (rgKeep: stays in the open field of the firing mode)
+    const side = new Mesh(new CylinderGeometry(R, R + 0.12, 0.12, 72, 1, true), MAT.rgPad); side.position.y = 0.06; side.receiveShadow = true; side.userData.rgKeep = true; G.add(side);
     const paint = new MeshStandardMaterial({ color: 0xd8d2bf, roughness: 0.8, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }); vsPatchGround(paint);   // painted marks open in a crater too
-    const ring = new Mesh(new RingGeometry(R - 0.42, R - 0.3, 96), paint); ring.rotation.x = -PI / 2; ring.position.y = 0.121; G.add(ring);
+    const ring = new Mesh(new RingGeometry(R - 0.42, R - 0.3, 96), paint); ring.rotation.x = -PI / 2; ring.position.y = 0.121; ring.userData.rgKeep = true; G.add(ring);
     const yel = new MeshStandardMaterial({ color: 0xc89a22, roughness: 0.8, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }); vsPatchGround(yel);
-    for (const s of [-1, 1]) { const ch = new Mesh(new PlaneGeometry(0.18, 1.3), yel); ch.rotation.set(-PI / 2, 0, s * 0.55); ch.position.set(s * 0.42, 0.121, R - 1.05); G.add(ch); }   // chevron: downrange
+    for (const s of [-1, 1]) { const ch = new Mesh(new PlaneGeometry(0.18, 1.3), yel); ch.rotation.set(-PI / 2, 0, s * 0.55); ch.position.set(s * 0.42, 0.121, R - 1.05); ch.userData.rgKeep = true; G.add(ch); }   // chevron: downrange
   }
 
   /* ---- statics merged per material ---- */
@@ -279,7 +279,7 @@ function buildRange(scene, renderer) {
       const ang = (a + (row % 2) * 1.95) * DEG, r = 9.8 - row * 0.05;
       xf.push(M4(side * Math.sin(ang) * r, 0.085 + row * 0.16, Math.cos(ang) * r, rng.range(-0.04, 0.04), side * ang + rng.range(-0.06, 0.06), rng.range(-0.03, 0.03)));      // long side along the wall
     }
-    const im = new InstancedMesh(g, MAT.rgCanvas, xf.length); xf.forEach((M, i) => im.setMatrixAt(i, M)); im.castShadow = true; im.receiveShadow = true; G.add(im);
+    const im = new InstancedMesh(g, MAT.rgCanvas, xf.length); xf.forEach((M, i) => im.setMatrixAt(i, M)); im.castShadow = true; im.receiveShadow = true; im.name = 'sandbags'; G.add(im);
   }
 
   /* ---- vegetation and rocks (instanced, on the terrain) ---- */
@@ -294,7 +294,7 @@ function buildRange(scene, renderer) {
     const B = scatter(70, 30, 165, (x, z) => ({ x, z, s: rng.range(0.7, 1.6), h: rng.range(0.55, 0.9) }));
     const ib = new InstancedMesh(bush, bm, B.length), cB = new Color();
     B.forEach((q, i) => { ib.setMatrixAt(i, M4(q.x, rgHeight(q.x, q.z) + q.s * q.h * 0.55, q.z, 0, rng.range(0, TAU), 0, q.s * 1.2, q.s * q.h, q.s)); ib.setColorAt(i, cB.setHSL(0.25 + rng.range(-0.03, 0.03), 0.55, rng.range(0.04, 0.075))); });   // linear: foliage albedo is low (inner leaves in shade)
-    ib.castShadow = true; ib.receiveShadow = true; G.add(ib);
+    ib.castShadow = true; ib.receiveShadow = true; ib.name = 'bushes'; G.add(ib);
     // trees: trunk + three foliage blobs (vertex colours)
     const trunk = new CylinderGeometry(0.13, 0.2, 2.6, 7).toNonIndexed(); trunk.translate(0, 1.3, 0);
     const parts = [trunk]; for (const [y, r, dx] of [[3.0, 1.5, 0], [4.2, 1.2, 0.3], [3.6, 1.1, -0.6]]) { const f = jit(new THREE.IcosahedronGeometry(r, 1), 0.5, 1.3); f.translate(dx, y, rng.range(-0.3, 0.3)); parts.push(f); }
@@ -306,7 +306,7 @@ function buildRange(scene, renderer) {
     // rocks
     const rock = jit(new THREE.IcosahedronGeometry(1, 1), 0.6, 2.3), rm = new MeshStandardMaterial({ color: 0x9c978c, map: nTex(TX.conc, 1), roughness: 0.92, metalness: 0, flatShading: true, envMapIntensity: 0.5 });
     const RK = scatter(46, 24, 170, (x, z) => ({ x, z, s: rng.range(0.15, 0.6) }));
-    const ir = new InstancedMesh(rock, rm, RK.length); RK.forEach((q, i) => ir.setMatrixAt(i, M4(q.x, rgHeight(q.x, q.z) + q.s * 0.15, q.z, rng.range(0, TAU), rng.range(0, TAU), 0, q.s * 1.3, q.s * 0.7, q.s))); ir.castShadow = true; ir.receiveShadow = true; G.add(ir);
+    const ir = new InstancedMesh(rock, rm, RK.length); RK.forEach((q, i) => ir.setMatrixAt(i, M4(q.x, rgHeight(q.x, q.z) + q.s * 0.15, q.z, rng.range(0, TAU), rng.range(0, TAU), 0, q.s * 1.3, q.s * 0.7, q.s))); ir.castShadow = true; ir.receiveShadow = true; ir.name = 'rocks'; G.add(ir);
   }
 
   /* ---- flags and the windsock: waving in the wind (vertex shader on the shared clock) ---- */
@@ -426,6 +426,7 @@ function rgSnapshot() {
 /** 'hangar' (default) or 'range' */
 function setVenue(v) {
   if (!RANGE.built) return;
+  if (typeof GUN !== 'undefined' && GUN.on) gunExit();                 // switched from elsewhere (ARMORLAB.setVenue / inspect) while the firing mode had its open field up
   const out = v === 'range', A = APP, L = GARAGE.lights, key = L.key, sc = A.scene;
   if (!RANGE.snap) RANGE.snap = rgSnapshot();
   A.venue = out ? 'range' : 'hangar';
@@ -469,4 +470,74 @@ function rgXray(ik) {
   if (RANGE.soft) RANGE.soft.material.opacity = 1 - 0.55 * ik;                    // less sun, weaker shadows
 }
 /** outdoors the camera stays above the ground (the orbit can dip below the target; the terrain is not flat beyond 16 m) */
-function rgCamFloor(p) { if (APP.venue !== 'range') return; const g = rgHeight(p.x, p.z) + 0.35; if (p.y < g) p.y = g; }
+function rgCamFloor(p) { if (APP.venue !== 'range') return; const g = (RANGE.field ? rgFieldHeight(p.x, p.z) : rgHeight(p.x, p.z)) + 0.35; if (p.y < g) p.y = g; }
+
+/* ------------------------------ the open field (firing mode, 82_gunner.js) ------------------------------ */
+/** The firing mode puts the shooter 50 m - 3 km from the vehicle.  The range is a bowl - hills from ~100 m out, the backstop berm downrange - and its
+    420 m terrain ends in mid-air 210 m away, so while that mode is on the field around the pad becomes an open plain: a 15 km disc of the SAME ground
+    material (same shader program; bomb craters open in it as in the terrain), flat for 4 km around the vehicle and rising into low, hazy hills beyond,
+    with low bushes and rocks scattered over it (the range's own instanced geometry and materials: no new programs either), none within 45 m of the
+    vehicle.  Only the firing pad and the sky stay; the haze thins from the range's 0.003 (it hides the terrain's edge) to a clear day's: a vehicle
+    3 km away is ~25 % veiled, the plain's rim at 15 km is gone in it. */
+const RG_FIELD = { mesh: null, veg: [], fog: 0.00018 };
+function rgFieldHeight(x, z) { const r = Math.hypot(x, z); if (r < 4000) return 0; return smoothstep(4000, 9000, r) * Math.max(0, rgFbm(x * 0.00045 + 3.1, z * 0.00045 - 7.4, 4) * 130 - 52); }
+/** vertex masks as rgMask: r = grass cover, g = dark soil, b = gravel */
+function rgFieldMask(x, z) {
+  const r = Math.hypot(x, z), n = rgFbm(x * 0.012 + 3.7, z * 0.012 - 1.9), n2 = rgFbm(x * 0.0021 - 7, z * 0.0021 + 5, 3);
+  let grass = smoothstep(9, 24, r + (n - 0.5) * 9);                                                    // worn ground around the pad
+  grass = Math.min(grass, 0.3 + 0.7 * smoothstep(0.34, 0.6, n2 * 0.65 + n * 0.35));                   // dry, bare patches across the plain
+  grass = Math.min(1, grass * (0.78 + 0.4 * n));
+  return [grass, clamp((n - 0.48) * 1.2, 0, 0.32) * (1 - grass * 0.6), 0];
+}
+function rgFieldBuild() {
+  const G = RANGE.group, terr = G.getObjectByName('terrain'); if (RG_FIELD.mesh || !terr) return;
+  // a polar grid: rings close together at the vehicle, far apart out in the haze
+  const NR = 80, NS = 160, R0 = 5.5, R1 = 15000, pos = [], uv = [], col = [], idx = [];
+  for (let i = 0; i <= NR; i++) {
+    const r = R0 * Math.pow(R1 / R0, i / NR);
+    for (let j = 0; j <= NS; j++) { const a = j / NS * TAU, x = Math.sin(a) * r, z = Math.cos(a) * r, m = rgFieldMask(x, z); pos.push(x, rgFieldHeight(x, z), z); uv.push(x / 4, z / 4); col.push(m[0], m[1], m[2]); }
+  }
+  for (let i = 0; i < NR; i++) for (let j = 0; j < NS; j++) { const a = i * (NS + 1) + j, b = a + NS + 1; idx.push(a, b, a + 1, b, b + 1, a + 1); }
+  const g = new BufferGeometry(); g.setAttribute('position', new Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new Float32BufferAttribute(uv, 2)); g.setAttribute('color', new Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals();
+  const f = RG_FIELD.mesh = new Mesh(g, terr.material); f.receiveShadow = true; f.name = 'field'; f.userData.rgField = true; f.visible = false; G.add(f);
+  const rng = new RNG(4711), bush = G.getObjectByName('bushes'), rock = G.getObjectByName('rocks'), c = new Color();
+  const at = (rMin, rMax) => { const a = rng.range(0, TAU), r = rMin * Math.pow(rMax / rMin, rng.next()); return [Math.sin(a) * r, Math.cos(a) * r]; };      // denser near the vehicle (uniform in log r)
+  const add = (im) => { im.castShadow = true; im.receiveShadow = true; im.userData.rgField = true; im.visible = false; im.userData.m0 = im.instanceMatrix.array.slice(); G.add(im); RG_FIELD.veg.push(im); };
+  if (bush) {                                                                                         // low: their tops stay under a 2.2 m sight line
+    const n = 900, ib = new InstancedMesh(bush.geometry, bush.material, n);
+    for (let i = 0; i < n; i++) { const [x, z] = at(45, 4200), s = rng.range(0.45, 0.9), h = rng.range(0.55, 0.9); ib.setMatrixAt(i, M4(x, rgFieldHeight(x, z) + s * h * 0.55, z, 0, rng.range(0, TAU), 0, s * 1.2, s * h, s)); ib.setColorAt(i, c.setHSL(0.25 + rng.range(-0.04, 0.03), 0.5, rng.range(0.04, 0.075))); }
+    add(ib);
+  }
+  if (rock) {
+    const n = 360, ir = new InstancedMesh(rock.geometry, rock.material, n);
+    for (let i = 0; i < n; i++) { const [x, z] = at(40, 3000), s = rng.range(0.12, 0.45); ir.setMatrixAt(i, M4(x, rgFieldHeight(x, z) + s * 0.15, z, rng.range(0, TAU), rng.range(0, TAU), 0, s * 1.3, s * 0.7, s)); }
+    add(ir);
+  }
+}
+/** nothing grows where the shooter stands: the bushes / rocks within r of p (horizontally) are folded away, the rest put back */
+function rgFieldClear(p, r) {
+  const m = new Matrix4(), q = new Vector3();
+  for (const im of RG_FIELD.veg) {
+    im.instanceMatrix.array.set(im.userData.m0);
+    for (let i = 0; i < im.count; i++) { im.getMatrixAt(i, m); q.setFromMatrixPosition(m); if (Math.hypot(q.x - p.x, q.z - p.z) < r) im.setMatrixAt(i, m.makeScale(0, 0, 0)); }
+    im.instanceMatrix.needsUpdate = true;
+  }
+}
+/** on: the open field instead of the range (the firing pad and the sky stay); off: the range again */
+function rgField(on) {
+  if (!RANGE.built) return;
+  if (on) rgFieldBuild();
+  RANGE.field = !!on;
+  for (const c of RANGE.group.children) { if (c === RANGE.sky || c.userData.rgKeep) continue; c.visible = c.userData.rgField ? !!on : !on; }
+  const { fog } = rgFogBg(); if (fog && APP.venue === 'range') fog.density = on ? RG_FIELD.fog : 0.003;
+  if (APP.venue === 'range') {
+    APP.camera.far = on ? 16000 : 480; APP.camera.updateProjectionMatrix();
+    // the sun is the hangar's key SPOT light 300 m out (the light count and kind are part of every shader program): its cone lights the range, but on a
+    // plain km wide it leaves everything on the sun's side beyond ~250 m in the blue sky light alone.  Out in the field it moves 20 km away - near-parallel
+    // rays over the whole plain; its shadow camera keeps the same +-13 m around the vehicle and the same +-45 m depth span (focus and near / far scaled).
+    const key = GARAGE.lights.key, tgt = new Vector3(0, 1.2, 0.2), D = on ? 20000 : 300;
+    key.position.copy(tgt).addScaledVector(RG_SUN, D); key.target.position.copy(tgt);
+    key.shadow.camera.near = D - 45; key.shadow.camera.far = D + 45; key.shadow.focus = 0.046 * 300 / D;
+    key.shadow.camera.updateProjectionMatrix(); key.target.updateMatrixWorld(); key.updateMatrixWorld();
+  }
+}
