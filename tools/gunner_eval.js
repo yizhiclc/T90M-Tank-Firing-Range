@@ -63,6 +63,19 @@ return (async () => {
     out.push(`aftermath ${ok}: sight back ${!A.RIG.override && document.getElementById('gun').classList.contains('show')}`);
     if (!ok || A.RIG.override || !document.getElementById('gun').classList.contains('show')) errs.push('the sight did not come back in the aftermath');
 
+    // 3b) firing again straight from that end view must follow the round too (the end view suspends the cinematic camera), and so must a shot after
+    // the replay was switched to the sight by a drag during it (the switch used to stick: every later shot came as a tracer instead)
+    A.gunAimAt(solidAt('hl_side_L').add(new V3(0, 0.15, 0.6))); await frames(3);
+    A.gunFire(); const again = G.busy && G.busy.mode, hudClean = !R.active && !document.getElementById('hud').classList.contains('rp');
+    await until(() => R.active && !G.busy, 7000); await frames(20);
+    R.auto = false; A.RIG.override = null; await frames(3);                         // = 80_ui.js camuser -> toggleCamMode(false)
+    await until(() => R.aftermath, 26000); A.closeReplay(); await frames(4);
+    A.gunAimAt(A.gunCentre()); await frames(2); A.gunFire(); const afterDrag = G.busy && G.busy.mode;
+    await until(() => R.active && !G.busy, 7000); await frames(5);
+    out.push(`again from the end view: ${again} (replay screen gone ${hudClean}) | after a drag during the replay: ${afterDrag}, cinematic ${!!A.RIG.override}`);
+    if (again !== 'fly' || !hudClean) errs.push('a shot from the end view was not followed (' + again + ')');
+    if (afterDrag !== 'fly' || !A.RIG.override) errs.push('after a drag during a replay the round was not followed (' + afterDrag + ')');
+
     // 4) a Javelin designated: it comes down at once (no flight from the sight)
     A.closeReplay(); A.afRepair(); await frames(3); setRange(1500); A.selectShell(8); A.gunAimAt(A.gunCentre()); await frames(4);
     const n3 = R.history.length; A.gunFire(); await frames(2);

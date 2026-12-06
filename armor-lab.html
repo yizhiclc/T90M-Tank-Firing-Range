@@ -20764,6 +20764,13 @@ function gunKey(e) {
 /** the trigger: a direct-fire round flies from the muzzle first (gunFrame), a dive / drop / mine is designated and comes down at once */
 function gunFire() {
   if (!GUN.on || GUN.busy || RIG.override) return;
+  // fired from a replay still on screen (its end view, or the sight during it): its screen goes, the wreck stays - unless the shot will find the
+  // turret back on (cumulative damage off): then aim at what it will meet
+  if (REPLAY.active) closeReplay();
+  if (TANK.blown && !(VS.on && VS.turret)) { closeReplay(true); updateSolidsWorld(); updateModulesWorld(); }
+  // following the round hands over to the cinematic camera.  The end view suspends it, and a drag (or C) during a replay switches THAT replay to the
+  // sight - it used to stay switched, and every later shot came as a tracer through the sight instead of being followed
+  if (GUN.replay) { REPLAY.auto = true; REPLAY.autoRestore = false; }
   const sh = APP.shell, o = GUN.pos.clone(), d = gunDir(new Vector3()), direct = gunDirect(sh);
   SFX.init();
   const nr = gunNear(o, d);
@@ -20790,7 +20797,7 @@ function gunFire() {
   if (sh.launch === 'rocket') SFX.rocket(); else SFX.fire();
   GUN.shake = big ? 1 : sh.launch === 'rocket' ? 0.3 : 0.5; GUN.flash = big ? 0.32 : 0.14;
   // a hit that is going to be replayed with the cinematic camera: the camera leaves the sight and follows the round (gunFly)
-  if (shot && GUN.replay && REPLAY.auto && gunFlyStart(sh, o, d, end, shot, muzzle, v, arcK)) return;
+  if (shot && GUN.replay && gunFlyStart(sh, o, d, end, shot, muzzle, v, arcK)) return;
   // otherwise the tracer seen through the sight, and the dust a big gun's blast throws up in front of it
   if (big) { GUN.dust = 1; GUN.dustUp = 0; }
   GUN.busy = { mode: 'tracer', t: 0, T: clamp(tof, 0.16, 2.4), tof, L, end, muzzle, shot, miss, sh, arcK, trail: [], rocket: sh.launch === 'rocket' };
