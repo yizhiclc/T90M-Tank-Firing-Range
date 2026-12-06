@@ -34,15 +34,25 @@ select{font:inherit;background:#15181c;color:var(--txt);border:1px solid var(--l
 .tog input{accent-color:var(--acc)}
 
 /* top bar */
-#hud.rp #top,#hud.rp #hint,#hud.rp #hover,#hud.rp #reticle,#hud.rp #anglelabel{opacity:0!important;pointer-events:none}
+#hud.rp #top .brand,#hud.rp #modes,#hud.rp #hint,#hud.rp #hover,#hud.rp #reticle,#hud.rp #anglelabel{opacity:0!important;pointer-events:none}
+#hud.rp #top{background:none}#hud.rp #modes button{pointer-events:none}
 #top{transition:opacity .4s;position:absolute;left:0;right:0;top:0;height:54px;display:flex;align-items:center;justify-content:space-between;padding:0 18px;background:linear-gradient(180deg,rgba(0,0,0,.72),transparent)}
-#top .brand{display:flex;gap:12px;align-items:center}
+#top .brand{display:flex;gap:12px;align-items:center;transition:opacity .4s}
 #top .logo{width:32px;height:32px;background:var(--acc);clip-path:polygon(50% 0,100% 100%,0 100%);position:relative}
 #top .name{font-size:16px;letter-spacing:.14em;font-weight:700;color:#fff;text-shadow:0 0 14px rgba(240,160,48,.5)}
 #top .sub{font-size:11px;color:var(--dim);letter-spacing:.2em;margin-top:2px}
-#modes{display:flex;gap:2px}
+#modes{display:flex;gap:2px;transition:opacity .4s}
 #modes button{padding:7px 18px;font-size:12px;letter-spacing:.18em;clip-path:polygon(8px 0,100% 0,calc(100% - 8px) 100%,0 100%)}
-.topr{display:flex;gap:8px}
+.topr{display:flex;gap:8px;align-items:stretch;position:relative;z-index:3;transition:opacity .4s}
+.vol{display:flex;align-items:center;gap:8px;padding:0 10px;border:1px solid var(--line);background:rgba(255,255,255,.05);font-size:12px;letter-spacing:.04em;cursor:pointer}
+.vol input[type=range]{flex:0 0 92px}
+.vol .val{min-width:36px;text-align:right;font-family:var(--mono);color:var(--acc2);font-size:11.5px}
+.vol.mute input,.vol.mute .val{opacity:.4}
+/* during a replay the sound buttons stay in the corner of the letterbox (dimmed, in the replay's colours) */
+#hud.rp .topr{opacity:.5}#hud.rp .topr:hover,#hud.rp .topr:focus-within,#hud.rp .topr.hot{opacity:1}
+#hud.rp .topr button,#hud.rp .vol{background:rgba(3,13,21,.7);border-color:rgba(86,220,255,.36)}#hud.rp .topr button:hover{background:rgba(86,220,255,.14);border-color:rgba(86,220,255,.6)}#hud.rp .vol .val{color:#a6f2ff}
+#hud.rp .vol input[type=range]::-webkit-slider-runnable-track{background:linear-gradient(90deg,#56dcff var(--p,50%),rgba(86,220,255,.18) var(--p,50%))}
+#hud.rp .vol input[type=range]::-webkit-slider-thumb{border-color:#56dcff}
 
 /* left panel */
 #left{left:16px;top:70px;width:262px}
@@ -242,7 +252,7 @@ select{font:inherit;background:#15181c;color:var(--txt);border:1px solid var(--l
       <button data-mode="xray">X-RAY 透视</button>
       <button data-mode="armor">装甲分析图</button>
     </nav>
-    <div class="topr"><button id="btnSnd" title="音效 (M)">音效 开</button><button id="btnHelp">帮助 ?</button></div>
+    <div class="topr"><button id="btnSnd" title="音效开关 (M)">音效 开</button><label class="vol" title="音量 (按 - / = 调节)">音量<input type="range" id="sVol" min="0" max="100" step="1" value="100"><span class="val" id="vVol">100%</span></label><button id="btnHelp">帮助 ?</button></div>
   </header>
 
   <aside id="left" class="panel">
@@ -285,7 +295,7 @@ select{font:inherit;background:#15181c;color:var(--txt);border:1px solid var(--l
   <div id="legend"></div>
 
   <footer id="bottom">
-    <div id="hint"><b>左键点击装甲</b> 开火 · <b>拖拽</b> 旋转 · <b>滚轮</b> 缩放 · <b>右键</b> 平移 · <b>1-8 / Shift+1-6</b> 切换弹种 · <b>X</b> 透视</div>
+    <div id="hint"><b>左键点击装甲</b> 开火 · <b>拖拽</b> 旋转 · <b>滚轮</b> 缩放 · <b>右键</b> 平移 · <b>1-8 / Shift+1-0 / [ ]</b> 切换弹种 · <b>X</b> 透视</div>
     <div id="hist"></div>
   </footer>
 
@@ -321,11 +331,12 @@ select{font:inherit;background:#15181c;color:var(--txt);border:1px solid var(--l
     <div class="cols">
       <div><kbd>左键拖拽</kbd> 旋转视角</div><div><kbd>右键拖拽 / Shift</kbd> 平移</div>
       <div><kbd>滚轮</kbd> 缩放</div><div><kbd>悬停</kbd> 实时装甲分析(厚度/入射角/穿深)</div>
-      <div><kbd>点击装甲</kbd> 开火并进入慢动作穿透模拟</div><div><kbd>1 – 8</kbd> 炮弹 &nbsp; <kbd>Shift</kbd>+<kbd>1 – 6</kbd> 导弹 / 火箭弹 / 航弹 / 铁坨</div>
+      <div><kbd>点击装甲</kbd> 开火并进入慢动作穿透模拟</div><div><kbd>1 – 8</kbd> <kbd>Shift</kbd>+<kbd>1 – 0</kbd> <kbd>[</kbd><kbd>]</kbd> 切换弹种</div>
       <div><kbd>X</kbd> 外观 / X-RAY 切换</div><div><kbd>A</kbd> 装甲分析图</div>
       <div><kbd>空格</kbd> 播放 / 暂停</div><div><kbd>R</kbd> 重播 &nbsp; <kbd>←</kbd><kbd>→</kbd> 逐帧</div>
       <div><kbd>C</kbd> 自动运镜 / 自由视角</div><div><kbd>Esc</kbd> 退出模拟 (保留毁伤外观)</div>
       <div><kbd>V</kbd> 跳到结束并显示毁伤外观</div><div><kbd>Shift</kbd>+<kbd>R</kbd> 修复车辆 / 清除弹痕</div>
+      <div><kbd>M</kbd> 音效开关</div><div><kbd>-</kbd><kbd>=</kbd> 音量 (右上角滑块，回放时也在)</div>
     </div>
     <p style="margin:14px 0 4px;color:#9aa5ad">炮弹、短号导弹和 RPG 的弹道就是视线方向：旋转视角、旋转车体或抬升炮管，可改变入射角。标枪 (攻顶)、冰雹火箭弹、航弹和铁坨从上方落下：鼠标指向的点就是落点，它们按视线的水平方向以各自的俯冲角砸下来。装甲厚度按三维体积的真实视线长度(LOS)计算，含复合装甲、Relikt 反应装甲、弹种法线化、过匹配、跳弹概率与车内破片/引信延时/弹药殉爆等过程。</p>
     <p style="margin:6px 0 0;color:#9aa5ad">累积毁伤 (左侧面板，默认开)：连续射击时每一发都打在之前留下的毁伤上 — 阵亡的乘员、损毁的模块、殉爆或烧光的弹架、飞出的炮塔都保留；打在旧弹孔上几乎没有阻力，弹孔周围的裂纹区和弹坑底部更薄，两发单独打不穿的炮弹打在同一点上可以打穿。鼠标指向车旁的地面可以打近失弹：炸药弹在地面爆炸，破片和冲击波打坏附件、履带和观瞄，离得越近越严重，地上留下弹坑；动能弹落地没有毁伤。修复车辆清除全部毁伤。</p>
@@ -337,51 +348,51 @@ select{font:inherit;background:#15181c;color:var(--txt);border:1px solid var(--l
 </div>
 <div id="loading"><h1>ARMOR LAB</h1><div class="bar"><i id="loadbar"></i></div><p id="loadmsg">初始化…</p></div>
 <script src="vendor/three.bundle.js"></script>
-<script src="src/00_util.js?v=1796529296547"></script>
-<script src="src/10_bake.js?v=1796529296547"></script>
-<script src="src/20_materials.js?v=1796529296547"></script>
-<script src="src/30_geom.js?v=1796529296547"></script>
-<script src="src/40_tank_core.js?v=1796529296547"></script>
-<script src="src/40a_hull_data.js?v=1796529296547"></script>
-<script src="src/40b_gear_data.js?v=1796529296547"></script>
-<script src="src/40c_turret_data.js?v=1796529296547"></script>
-<script src="src/40d_gun_data.js?v=1796529296547"></script>
-<script src="src/40e_modules.js?v=1796529296547"></script>
-<script src="src/41_tank_build.js?v=1796529296547"></script>
-<script src="src/41a_hull_build.js?v=1796529296547"></script>
-<script src="src/41ag_nose.js?v=1796529296547"></script>
-<script src="src/41ah_fender.js?v=1796529296547"></script>
-<script src="src/41ai_deck.js?v=1796529296547"></script>
-<script src="src/41aj_stern.js?v=1796529296547"></script>
-<script src="src/41b_gear_build.js?v=1796529296547"></script>
-<script src="src/41c_turret_build.js?v=1796529296547"></script>
-<script src="src/41ch_net.js?v=1796529296547"></script>
-<script src="src/41ci_basket.js?v=1796529296547"></script>
-<script src="src/41cj_pods.js?v=1796529296547"></script>
-<script src="src/41d_gun_build.js?v=1796529296547"></script>
-<script src="src/41e_equip_build.js?v=1796529296547"></script>
-<script src="src/41ea_sights.js?v=1796529296547"></script>
-<script src="src/41eb_rws.js?v=1796529296547"></script>
-<script src="src/41ec_misc.js?v=1796529296547"></script>
-<script src="src/42_interior.js?v=1796529296547"></script>
-<script src="src/50_garage.js?v=1796529296547"></script>
-<script src="src/51_range.js?v=1796529296547"></script>
-<script src="src/60_ballistics.js?v=1796529296547"></script>
-<script src="src/61_sim.js?v=1796529296547"></script>
-<script src="src/62_cumulative.js?v=1796529296547"></script>
-<script src="src/70_replay.js?v=1796529296547"></script>
-<script src="src/70b_munitions.js?v=1796529296547"></script>
-<script src="src/71_scifi_fx.js?v=1796529296547"></script>
-<script src="src/72_damage_marks.js?v=1796529296547"></script>
-<script src="src/73_aftermath.js?v=1796529296547"></script>
-<script src="src/74_damage_geo.js?v=1796529296547"></script>
-<script src="src/75_breakage.js?v=1796529296547"></script>
-<script src="src/75a_break_geo.js?v=1796529296547"></script>
-<script src="src/75b_break_era.js?v=1796529296547"></script>
-<script src="src/75c_debris.js?v=1796529296547"></script>
-<script src="src/75d_break_build.js?v=1796529296547"></script>
-<script src="src/80_ui.js?v=1796529296547"></script>
-<script src="src/81_scifi_hud.js?v=1796529296547"></script>
-<script src="src/90_main.js?v=1796529296547"></script>
+<script src="src/00_util.js?v=1796562206472"></script>
+<script src="src/10_bake.js?v=1796562206472"></script>
+<script src="src/20_materials.js?v=1796562206472"></script>
+<script src="src/30_geom.js?v=1796562206472"></script>
+<script src="src/40_tank_core.js?v=1796562206472"></script>
+<script src="src/40a_hull_data.js?v=1796562206472"></script>
+<script src="src/40b_gear_data.js?v=1796562206472"></script>
+<script src="src/40c_turret_data.js?v=1796562206472"></script>
+<script src="src/40d_gun_data.js?v=1796562206472"></script>
+<script src="src/40e_modules.js?v=1796562206472"></script>
+<script src="src/41_tank_build.js?v=1796562206472"></script>
+<script src="src/41a_hull_build.js?v=1796562206472"></script>
+<script src="src/41ag_nose.js?v=1796562206472"></script>
+<script src="src/41ah_fender.js?v=1796562206472"></script>
+<script src="src/41ai_deck.js?v=1796562206472"></script>
+<script src="src/41aj_stern.js?v=1796562206472"></script>
+<script src="src/41b_gear_build.js?v=1796562206472"></script>
+<script src="src/41c_turret_build.js?v=1796562206472"></script>
+<script src="src/41ch_net.js?v=1796562206472"></script>
+<script src="src/41ci_basket.js?v=1796562206472"></script>
+<script src="src/41cj_pods.js?v=1796562206472"></script>
+<script src="src/41d_gun_build.js?v=1796562206472"></script>
+<script src="src/41e_equip_build.js?v=1796562206472"></script>
+<script src="src/41ea_sights.js?v=1796562206472"></script>
+<script src="src/41eb_rws.js?v=1796562206472"></script>
+<script src="src/41ec_misc.js?v=1796562206472"></script>
+<script src="src/42_interior.js?v=1796562206472"></script>
+<script src="src/50_garage.js?v=1796562206472"></script>
+<script src="src/51_range.js?v=1796562206472"></script>
+<script src="src/60_ballistics.js?v=1796562206472"></script>
+<script src="src/61_sim.js?v=1796562206472"></script>
+<script src="src/62_cumulative.js?v=1796562206472"></script>
+<script src="src/70_replay.js?v=1796562206472"></script>
+<script src="src/70b_munitions.js?v=1796562206472"></script>
+<script src="src/71_scifi_fx.js?v=1796562206472"></script>
+<script src="src/72_damage_marks.js?v=1796562206472"></script>
+<script src="src/73_aftermath.js?v=1796562206472"></script>
+<script src="src/74_damage_geo.js?v=1796562206472"></script>
+<script src="src/75_breakage.js?v=1796562206472"></script>
+<script src="src/75a_break_geo.js?v=1796562206472"></script>
+<script src="src/75b_break_era.js?v=1796562206472"></script>
+<script src="src/75c_debris.js?v=1796562206472"></script>
+<script src="src/75d_break_build.js?v=1796562206472"></script>
+<script src="src/80_ui.js?v=1796562206472"></script>
+<script src="src/81_scifi_hud.js?v=1796562206472"></script>
+<script src="src/90_main.js?v=1796562206472"></script>
 </body>
 </html>

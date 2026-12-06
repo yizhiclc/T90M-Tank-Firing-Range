@@ -74,7 +74,7 @@ function faceShareWithin(poly, c, rho) {
   return A > 0 ? In / A : 0;
 }
 function simulateShot(P) {
-  const rng = new RNG(P.seed), sh = P.shell, rg = shellAtRange(sh, P.range);
+  const rng = new RNG(P.seed), sh = P.shell, rg = shellAtRange(sh, P.range), bluntName = sh.id === 'iron' ? '铁坨' : sh.short;
   updateSolidsWorld(); updateModulesWorld();
   const L = { ev: [], keys: [], fr: [], fx: [], dec: [], dmg: [], cross: [], marks: [], ign: [], fires: [], era: [], blast: [], barrel: false };
   const blast = (tau, pos, W, ext) => { if (W > 0.02) L.blast.push({ tau, pos: pos.clone(), W, ext }); };          // explosions (kg TNT) for the destruction of the fittings, 75_breakage.js
@@ -121,12 +121,12 @@ function simulateShot(P) {
   }
   function ammoHit(m, tau, pos, kind, E) {
     const s = MS[m.id]; if (s.det || s.rounds <= 0) return; s.hit = true;
-    const p = kind === 'direct' ? 0.82 : kind === 'jet' ? 0.8 : kind === 'blast' ? 0.38 : clamp(E / 3000, 0.03, 0.4);
+    const p = kind === 'direct' ? 0.82 : kind === 'jet' ? 0.8 : kind === 'blast' ? 0.38 : sh.du ? clamp(E / 1500, 0.1, 0.6) : clamp(E / 3000, 0.03, 0.4);      // (DU splinters burn in the air: ~3000 C)
     if (rng.next() < p) ignite(m, tau, pos, kind);
     else mark(tau, m.id, { heat: 0.12 });
   }
   function fuelHit(m, tau, pos, kind, E) {
-    const p = kind === 'direct' ? 0.82 : kind === 'jet' ? 0.8 : kind === 'blast' ? 0.3 : clamp(E / 5000, 0.03, 0.25);         // diesel: a splinter punctures the tank far more often than it lights it
+    const p = kind === 'direct' ? 0.82 : kind === 'jet' ? 0.8 : kind === 'blast' ? 0.3 : sh.du ? clamp(E / 2500, 0.1, 0.5) : clamp(E / 5000, 0.03, 0.25);         // diesel: a splinter punctures the tank far more often than it lights it
     MS[m.id].hit = true;
     if (rng.next() < p) ignite(m, tau, pos, kind);
     else mark(tau, m.id, { wounded: true, hp01: 0.6 });
@@ -136,7 +136,7 @@ function simulateShot(P) {
       case 'crew': hurtCrew(m, clamp(E / 18, 0, 100), tau, pos); break;
       case 'ammo': ammoHit(m, tau, pos, 'frag', E); break;
       case 'fuel': fuelHit(m, tau, pos, 'frag', E); break;
-      case 'engine': hurtMachine(m, E / 9, tau, pos); if (E > 2200 && rng.chance(0.18)) ignite(m, tau, pos, 'frag'); break;
+      case 'engine': hurtMachine(m, E / 9, tau, pos); if (E > (sh.du ? 1200 : 2200) && rng.chance(sh.du ? 0.35 : 0.18)) ignite(m, tau, pos, 'frag'); break;
       case 'radiator': hurtMachine(m, E / 6, tau, pos); break;
       case 'trans': hurtMachine(m, E / 12, tau, pos); break;
       case 'breech': hurtMachine(m, E / 10, tau, pos); break;
@@ -328,7 +328,7 @@ function simulateShot(P) {
       let rad = randomUnit(rng); rad.addScaledVector(dir, -rad.dot(dir) * 0.6).normalize();
       const vel = dir.clone().multiplyScalar(st_v * 0.85).addScaledVector(rad, Vg * rng.range(0.55, 1.1));
       let sp = vel.length(); const d = vel.clone().normalize();
-      const m = (sh.mass * 0.4 / N) * rng.range(0.4, 2.2);
+      const m = ((sh.fragMass !== undefined ? sh.fragMass : sh.mass * 0.4) / N) * rng.range(0.4, 2.2);      // (fragMass: the case that breaks up, when it is not ~40 % of the round)
       if (ground) { if (d.y < -0.12) continue; if (d.y < 0.03) { d.y = 0.03 + Math.abs(d.y) * 0.5; d.normalize(); sp *= 0.7; } }     // into the ground: lost; grazing: skips off it
       traceFrag(pos.clone().addScaledVector(d, 0.01), d, sp, m, tau, 'frag', 1.1);
     }
@@ -340,7 +340,7 @@ function simulateShot(P) {
       const dist = pos.distanceTo(m.center); if (dist > Rl) continue;
       // blocked by plates?  Outside the hull every armour plate on the way shields the module; inside, plates closer than 0.3 m to the module count as its own wall
       const dd = m.center.clone().sub(pos).normalize(); const hs = collectHits(pos, dd, dist, true);
-      const shield = hs.filter(h => h.solid.tNom > 30 && !h.solid.era && h.solid.kind !== 'soft' && h.t0 < dist - (inside ? 0.3 : 0.02));
+      const shield = hs.filter(h => h.solid.tNom > (sh.attack === 'mine' ? 15 : 30) && !h.solid.era && h.solid.kind !== 'soft' && h.t0 < dist - (inside ? 0.3 : 0.02));      // (a mine: the 20 mm belly over it is a wall its blast must breach first)
       let k = Math.pow(1 - dist / Rl, 1.1), open = false;
       if (shield.length) {
         if (inside || fillKg < 5) continue;
@@ -401,13 +401,147 @@ function simulateShot(P) {
     if (fillKg >= 50) fx(tau + 0.001, 'megaBlast', { pos: pos.clone(), scale: Math.cbrt(fillKg), gy: vsGround(pos.x, pos.z), inside: !!inside });   // a heavy bomb: short flash, dirty cloud, earth column, ground shock, mushroom (70_replay.js)
   }
 
+  /* ---------------------------------- the pig ---------------------------------- */
+  // 300 kg of water-like tissue at 2 km/s (60_ballistics.js pigPunch): it splashes on what it cannot punch, punches a disc of its own diameter out of what it
+  // can, and either way leaves its momentum in the vehicle.  pigS collects what phase 2 needs: where it struck, the impulse, the steam inside.
+  const pigS = sh.type === 'pig' ? { era: new Set(), swept: new Set(), first: null, stop: null, enter: null, exit: null, steam: null, splash: [], barrel: false } : null;
+  /** every reactive tile under its footprint is crushed (several GPa on the cassette) and fires - not only the one the centre line crosses.  Square on the footprint
+      is its 0.56 m section; on a slope it runs out downstream to D / cos(theta) (the whole pig lands on the plate as it slides along it) */
+  function pigFootprint(p, n, tau) {
+    let nF = 0; const c = new Vector3(), q = new Vector3(), cosT = Math.max(Math.abs(dir.dot(n)), 0.25);
+    let tdir = dir.clone().addScaledVector(n, -dir.dot(n)); tdir = tdir.lengthSq() > 1e-6 ? tdir.normalize() : perpBasis(n)[0];
+    const a = Math.min(PIG.D * 0.6 / cosT, 1.4), b = PIG.D * 0.6, sh0 = a - PIG.D * 0.6;      // ellipse in the plate's plane, shifted downstream by what the slide adds
+    for (const S of TANK.solids) {
+      if (!S.era || S.disabled || pigS.era.has(S.id) || !S.wbounds || S.wbounds.distanceToPoint(p) > a + sh0 + 0.1) continue;
+      S.wbounds.getCenter(c); q.subVectors(c, p); const off = q.dot(n); if (off < -0.35 || off > 0.4) continue;      // (a tile round an edge, behind the plate)
+      const u = q.dot(tdir) - sh0, w = q.clone().addScaledVector(n, -off).addScaledVector(tdir, -q.dot(tdir)).length();
+      if ((u / (a + 0.08)) * (u / (a + 0.08)) + (w / (b + 0.08)) * (w / (b + 0.08)) > 1) continue;
+      pigS.era.add(S.id); L.era.push({ tau: tau + 1e-6 * nF, id: S.id }); fx(tau + 1e-6 * nF, 'eraBlast', { pos: c.clone(), normal: n.clone(), scale: 0.95 }); nF++;
+    }
+    if (nF) ev(tau + 2e-6, 'era', '猪的冲击面约 0.56 m 宽、压力达数 GPa — 压爆 ' + nF + ' 块反应装甲', { cls: 'warn', pos: p.clone(), lab: '压爆反应装甲 ×' + nF });
+  }
+  /** the pig on armour it cannot punch: it flows out sideways as a sheet at ~1.5-2 km/s (a blood-red mist, steam where it was shock-heated), splashes a wide
+      shallow dish into the face (Cour-Palais: pigCrater), the region under it moves in by xMax (the plate bulges, and scabs off its inner face when the pig came
+      close to punching it), and the sheet sweeps the fittings round the impact (75_breakage.js, as a 30 kg surface burst) */
+  function pigStop(h, S, e, th, partial, tau) {
+    const p = pos.clone(), n = h.nIn ? h.nIn.clone() : dir.clone().negate(), cosT = Math.max(Math.cos(th * DEG), 0.02), vn = st.v * cosT, vt = st.v * Math.sqrt(Math.max(0, 1 - cosT * cosT));
+    let tdir = dir.clone().addScaledVector(n, -dir.dot(n)); tdir = tdir.lengthSq() > 1e-6 ? tdir.normalize() : perpBasis(n)[0];
+    const T = e.Teq / 1000, pp = pigPunch(T, vn), dc = Math.min(pigCrater(vn), 0.42 * e.Tn / 1000), rc = PIG.D * 0.62, inner = h.t1 - h.t0;
+    if (pigS.enter) {                                                 // what is left of it inside, against a wall it cannot punch: it ends there (its momentum is in the vehicle already)
+      const iD = decal(tau, 'dent', p, n, 0.7);
+      dmgRec({ kind: 'stop', tau, pIn: p.clone(), nIn: n.clone(), iIn: h.iIn, dirIn: dir.clone(), th, Tn: e.Tn, req: e.req, Pw: st.P, jet: false, partial: !!partial, dDent: iD, crater: { rc: rc * 0.8, depth: dc * 0.6 } });
+      ev(tau, 'noPen', '钢塞和猪的残余撞在 ' + S.cn + ' 上停下 (需 ' + Math.round(e.req) + ' / 只剩 ' + Math.round(st.P) + ' mm)', { cls: 'info', pos: p.clone(), lab: '停下' });
+      fx(tau, 'pigSpray', { pos: p.clone(), dir: n.clone(), scale: 0.6 });
+      return;
+    }
+    const iDent = decal(tau, 'dent', p, n, 0.95);
+    decal(tau + 1e-6, 'splat', p, n, clamp(2.5 + 1.1 * vt / Math.max(st.v, 1), 2.5, 3.6), { dirAlong: tdir.clone() });
+    dmgRec({ kind: 'stop', tau, pIn: p.clone(), nIn: n.clone(), iIn: h.iIn, dirIn: dir.clone(), th, Tn: e.Tn, req: e.req, Pw: st.P, jet: false, partial: !!partial, dDent: iDent, crater: { rc, depth: dc } });
+    const bulge = pp.xMax > 0.006 && S.kind !== 'soft' && !!S.mesh;
+    if (bulge) {
+      const R = clamp(0.5 * PIG.D + 0.6 * plateSpan(S, h.iIn), 0.4, 1.1), sev = clamp(4 * pp.xMax / Math.max(T, 0.02), 0, 2);
+      L.dmg[L.dmg.length - 1].dish = { R, D: pp.xMax, sev };
+      if (h.iOut !== undefined && h.iOut >= 0 && inner < 0.45) dmgRec({ kind: 'dish', back: true, tau, pIn: p.clone().addScaledVector(dir, inner), nIn: h.nOut ? h.nOut.clone() : dir.clone(), iIn: h.iOut, dirIn: dir.clone().negate(), R: R * 0.9, D: -pp.xMax * 0.95, sev });
+    }
+    const scab = st.P >= 0.62 * e.req && S.kind !== 'soft' && inner < 0.6;
+    ev(tau, 'noPen', '猪撞在 ' + S.cn + ' 上溅成一片血雾 — 冲不穿 (法向速度 ' + Math.round(vn) + ' m/s，需 ' + Math.round(e.req) + ' mm / 只够 ' + Math.round(st.P) + ' mm)', { cls: 'bad', pos: p.clone(), lab: '溅开' });
+    ev(tau + 1e-4, 'dish', S.cn + ' 被砸出直径约 ' + (2 * rc).toFixed(1) + ' m、深约 ' + Math.round(dc * 100) + ' cm 的浅坑' + (bulge ? '，受冲击的一块整体向内压进约 ' + Math.round(pp.xMax * 1000) + ' mm' : '') + (scab ? '，内壁钢板崩落' : ''), { cls: 'warn', pos: p.clone(), plate: S.id, lab: '浅坑 ' + Math.round(dc * 100) + ' cm' });
+    if (scab) {
+      const inP = p.clone().addScaledVector(dir, inner * 0.98), k = clamp((st.P / e.req - 0.62) / 0.38, 0, 1);
+      emitSpall(inP, dir.clone(), Math.round(14 + 40 * k), 55, 160 + 260 * k, tau + 2e-5, 0.22, 1.3, 'spall');
+      decal(tau + 2e-5, 'bulge', inP, h.nOut ? h.nOut.clone() : dir.clone(), 0.9, { inner: true });
+    }
+    fx(tau, 'pigSplash', { pos: p.clone(), normal: n.clone(), dir: dir.clone(), tang: tdir.clone(), slide: vt / Math.max(st.v, 1), scale: 1.0 });
+    pigS.splash.push({ tau, pos: p.clone().addScaledVector(n, 0.18), W: 30 });
+    pigS.stop = { pos: p.clone(), n: n.clone(), vn, vt, tdir: tdir.clone(), S, tau, dc, xMax: pp.xMax };
+  }
+  /** inside, the pig and its plug are 0.56 m wide: every module within ~0.3 m of the line up to the next wall is hit head-on, not only those the centre line crosses */
+  function pigSweep(p, d, tau, v) {
+    const wall = collectHits(p.clone().addScaledVector(d, 0.02), d, 6, true).find(q => !q.solid.era && q.solid.kind !== 'soft');
+    const len = wall ? Math.min(wall.t0 + 0.02, 5) : 3.5, [u, w] = perpBasis(d), rays = [[0, 0]];
+    for (let k = 0; k < 6; k++) rays.push([Math.cos(k * PI / 3) * 0.24, Math.sin(k * PI / 3) * 0.24]);
+    for (const m of TANK.modules) {
+      if (m.gone || pigS.swept.has(m.id) || (m.type === 'ammo' && m.rounds <= 0)) continue;
+      let best = 1e9;
+      for (const [a, b] of rays) { const o = p.clone().addScaledVector(u, a).addScaledVector(w, b); for (const vol of m.vols) { const r = vol.ray(o, d); if (r && r[1] > 1e-5 && r[0] < len && r[0] < best) best = Math.max(r[0], 0); } }
+      if (best > len) continue;
+      pigS.swept.add(m.id); moduleDirectHit(m, tau + best / Math.max(v, 50), p.clone().addScaledVector(d, best), 0.4, false);
+    }
+  }
+  /** what got in carries most of the 600 MJ: within a millisecond it is shredded on everything inside and a good part of it flashes to superheated steam - the
+      compartment (~11 m3) goes to 10+ bar: the crew dies, the walls bulge out, hatches blow open and the turret is lifted off its ring (phase 2).  Behind the
+      engine-bay bulkhead the crew takes a hard blow only. */
+  const PIG_BULK_Z = -1.3, PIG_BUSTLE_Z = -1.75;                       // engine-bay bulkhead (hull frame), bustle bulkhead (turret frame)
+  /** inside the hull box (below the deck) or the turret (crew compartment, bustle)?  (burstInside's ray test counts the 20 mm engine deck and grilles as open) */
+  const pigInside = (p) => {
+    const lh = TANK.hull.worldToLocal(p.clone()); if (Math.abs(lh.x) < 1.72 && lh.y > 0.32 && lh.y < 1.37 && lh.z > -3.35 && lh.z < 3.1) return true;
+    if (TANK.blown) return false; const lt = TANK.turret.worldToLocal(p.clone()); return Math.abs(lt.x) < 1.45 && lt.y > -0.25 && lt.y < 0.58 && lt.z > -2.85 && lt.z < 1.1;
+  };
+  function pigSteam(p, S, tau, Ein) {
+    const engine = S.part === 'hull' && TANK.hull.worldToLocal(p.clone()).z < PIG_BULK_Z, bustle = S.part !== 'hull' && TANK.turret.worldToLocal(p.clone()).z < PIG_BUSTLE_Z, bay = engine || bustle;
+    const W = clamp(0.05 * Ein / 4.6e6, 1.5, 12), where = engine ? '发动机舱' : bustle ? '炮塔尾舱' : '战斗室';      // W: TNT giving the same quasi-static pressure (~5 % of what came in ends up as pressure)
+    pigS.steam = { tau, pos: p.clone(), W, E: Ein, bay, where };
+    ev(tau + 1e-4, 'burst', '约 ' + Math.round(Ein / 1e6) + ' MJ 冲进' + where + ' — 猪和钢塞在 1 ms 内撞碎成雾，一部分化成过热蒸汽，' + (bay ? '舱内' : '车内') + '压力骤升到十几个大气压', { cls: 'burst', pos: p.clone(), lab: '车内蒸汽爆炸!' });
+    for (const m of TANK.modules) {
+      if (m.gone) continue;
+      if (m.type === 'crew') hurtCrew(m, bay ? 34 : 150, tau + 2e-4, p);
+      else if (engine && (m.type === 'engine' || m.type === 'radiator' || m.type === 'trans')) hurtMachine(m, m.type === 'trans' ? 120 : 180, tau + 2e-4, p);
+      else if (!bay && m.type === 'breech') hurtMachine(m, 60, tau + 2e-4, p);
+    }
+    if (!bustle) blastBulge(p, engine ? 0.8 * W : W, tau + 3e-4);       // (the bustle's blow-off panels let it out)
+    fx(tau + 2e-4, 'pigSteam', { pos: p.clone(), bay: engine, bustle, scale: clamp(Ein / 3e8, 0.45, 1.5) });
+  }
+
+  /* ------------------------------ HESH, the Molotov ------------------------------ */
+  /** a squash head on the plate it meets: the thin shell flattens into a pat of plastic explosive and goes off.  On homogeneous steel within its scab limit
+      (requiredPen: ~1.25 calibres, less on a slope) the shock reflects off the inner face as tension and tears a scab off it (Hopkinson): a disc of steel and a
+      spray of spall fly into the compartment, the plate itself is not holed.  On composite armour (the layers scatter the wave), on a skirt, a wheel or the
+      track (it goes off on them) and on too thick a plate only the outside burst is left. */
+  function heshHit(h, S, e, th, tau, outer) {
+    const p = pos.clone(), n = h.nIn ? h.nIn.clone() : dir.clone().negate(), inner = h.t1 - h.t0;
+    const steel = S.type !== 'composite' && !S.era && !outer && S.kind !== 'soft';
+    const scab = steel && e.req <= st.P && inner < 0.4 && h.iOut !== undefined && h.iOut >= 0;
+    const iD = decal(tau, 'dent', p, n, 0.75);
+    dmgRec({ kind: 'stop', tau, pIn: p.clone(), nIn: n.clone(), iIn: h.iIn, dirIn: dir.clone(), th, Tn: e.Tn, req: e.req, Pw: st.P, jet: false, partial: scab, dDent: iD, crater: { rc: 0.13, depth: 0.007 } });
+    st_v = 40; burstShell(p.clone().addScaledVector(n, 0.04), dir, tau + 2e-5, '碎甲弹在 ' + S.cn + ' 上压扁起爆');
+    if (scab) {
+      const pOut = p.clone().addScaledVector(dir, inner), nOut = h.nOut ? h.nOut.clone() : dir.clone(), Tm = e.Tn / 1000;
+      const rS = clamp(0.9 * sh.cal / 1000 + 0.3 * Tm, 0.08, 0.15), tS = clamp(0.2 * Tm, 0.008, 0.03), mS = 7850 * PI * rS * rS * tS, tb = tau + 3e-5;      // scab ~ the pat (2 calibres across), a fifth of the plate thick
+      dmgRec({ kind: 'stop', tau: tb, pIn: pOut.clone(), nIn: nOut.clone(), iIn: h.iOut, dirIn: nOut.clone().negate(), th: 0, Tn: e.Tn, req: e.req, Pw: st.P, jet: false, scab: true, crater: { rc: rS, depth: tS } });     // the scab's crater in the inner face
+      traceFrag(pOut.clone().addScaledVector(dir, 0.02), dir.clone(), 170, mS, tb, 'plug', 3.5);
+      emitSpall(pOut, dir.clone(), 46, 60, 260, tb, rS * 0.8, 2.6, 'spall');
+      decal(tb, 'bulge', pOut, nOut, rS * 2.4, { inner: true });
+      ev(tb, 'scab', '碎甲! ' + S.cn + ' 内壁崩下一块约 ' + mS.toFixed(1) + ' kg、直径约 ' + Math.round(rS * 200) + ' cm 的钢片，以约 170 m/s 飞进车内', { cls: 'pen', pos: pOut.clone(), lab: '内壁崩落!' });
+      out.outcome = 'partial'; out.scab = { cn: S.cn, m: mS };
+    } else {
+      ev(tau + 3e-5, 'noPen', S.type === 'composite' ? S.cn + ' 是复合装甲，各层阻抗不同，应力波被打散 — 内壁没有崩落' : outer ? '在 ' + S.cn + ' 上提前起爆 — 主装甲只受到冲击' : S.cn + ' 太厚 (' + Math.round(e.Teq) + ' mm，碎甲上限约 ' + Math.round(st.P) + ' mm) — 内壁没有崩落', { cls: 'bad', pos: p.clone(), lab: '无碎甲' });
+      out.outcome = 'noPen'; if (outer) out.stopBy = S.cn;
+    }
+  }
+  /** a Molotov: the bottle breaks on whatever it meets first and ~0.7 L of petrol burns there for ~40 s - it gets through nothing.  On the engine deck the burning
+      petrol runs through the grilles into the engine bay (the old way to kill a tank, much less sure with a modern one) */
+  function molotov(S, n, tau) {
+    const p = pos.clone();
+    ev(tau, 'impact', '燃烧瓶砸在 ' + S.cn + ' 上碎开', { cls: 'info', pos: p.clone(), plate: S.id, lab: '燃烧瓶' });
+    ev(tau + 1e-4, 'fire', '约 0.7 L 汽油泼开燃烧 — 车外起火', { cls: 'fire', pos: p.clone(), lab: '起火' });
+    fx(tau, 'glassShatter', { pos: p.clone(), normal: n.clone() }); fx(tau + 1e-4, 'fireWhoosh', { pos: p.clone(), normal: n.clone(), scale: 1 });
+    decal(tau + 2e-4, 'scorch', p, n, 1.5);
+    L.extFire = { tau: tau + 2e-4, pos: p.clone().addScaledVector(n, 0.04), n: n.clone(), part: S.part };
+    out.outcome = 'noPen';
+    const lh = TANK.hull.worldToLocal(p.clone()), deck = S.part === 'hull' && lh.z < -1.3 && lh.y > 1.2 && Math.abs(lh.x) < 1.6;
+    if (deck) {
+      ev(tau + 0.02, 'info', '燃烧的汽油顺着散热格栅流进发动机舱', { cls: 'warn', pos: p.clone() });
+      if (rng.chance(0.3)) ignite(TANK.moduleById.engine, tau + 0.5, p, 'frag'); else hurtMachine(TANK.moduleById.radiator, 30, tau + 0.4, p);
+    }
+  }
+
   /* --------------------------------- main body --------------------------------- */
   let st_v = rg.v;
   const st = { v: rg.v, P: rg.pen, alive: true, fuzeAt: null };
   let pos = P.o.clone(), dir = P.d.clone();
-  const first = collectHits(pos, dir, 400, true)[0];
+  const mine = sh.attack === 'mine', first = mine ? null : collectHits(pos, dir, 400, true)[0];
   const out = { outcome: 'miss', plates: 0 };
-  const near = first ? null : vsNearMiss(P.o, P.d);
+  const near = mine ? (() => { const G = new Vector3(P.o.x, vsGround(P.o.x, P.o.z), P.o.z); return { p: G, dist: vsHullDist(G), t: 0 }; })() : first ? null : vsNearMiss(P.o, P.d);      // (a mine goes off on the ground under the aimed point: shotRay)
   if (near) {
     /* ------------------- NEAR MISS: it comes down on the ground beside the vehicle ------------------- */
     // an explosive round bursts there: splinters skim over the ground into the running gear, the fittings and the thin plates, the blast reaches the
@@ -416,9 +550,22 @@ function simulateShot(P) {
     out.outcome = 'near'; out.near = { p: G.clone(), dist: near.dist, t: near.t };
     curPart = 'ground'; curPlate = null; curInc = 0;
     L.keys.push({ tau: 0, pos: G.clone(), dir: dir.clone(), alive: false, burst: boom, ground: true, kind: sh.type === 'heat' ? 'warhead' : 'shell' });
-    ev(0, 'impact', (boom ? '近失弹落地爆炸' : '近失弹落地') + ' · 距车体 ' + near.dist.toFixed(1) + ' m', { cls: boom ? 'burst' : 'info', pos: G.clone(), lab: '近失 ' + near.dist.toFixed(1) + ' m' });
-    fx(0, 'dust', { pos: G.clone(), n: boom ? 46 : 20, size: boom ? 0.9 + 0.35 * Math.cbrt(sh.fill) : 0.55 });
-    if (boom) { st_v = 60; fragMarks = 12; burstShell(G.clone().addScaledVector(up, 0.15), dir, 0, '近失弹落地爆炸 · 距车体 ' + near.dist.toFixed(1) + ' m', true); fragMarks = 0; out.burst = true; }
+    if (mine) ev(0, 'impact', '地雷在车下被压发', { cls: 'burst', pos: G.clone(), lab: '地雷!' });
+    else ev(0, 'impact', (boom ? '近失弹落地爆炸' : pigS ? '猪砸进地面' : sh.type === 'fire' ? '燃烧瓶落地' : '近失弹落地') + ' · 距车体 ' + near.dist.toFixed(1) + ' m', { cls: boom || pigS ? 'burst' : 'info', pos: G.clone(), lab: '近失 ' + near.dist.toFixed(1) + ' m' });
+    fx(0, 'dust', { pos: G.clone(), n: boom ? 46 : pigS ? 50 : 20, size: boom ? 0.9 + 0.35 * Math.cbrt(sh.fill) : pigS ? 1.7 : 0.55 });
+    if (pigS) {
+      // 600 MJ into the ground digs a crater and throws a curtain of soil and pig at the vehicle: played as a 40 kg burst at the surface (the crater, the soil
+      // heaved under the vehicle and its throw in phase 2, the fittings in 75_breakage.js) - no splinters, no fireball
+      let tdir = dir.clone().addScaledVector(up, -dir.dot(up)); tdir = tdir.lengthSq() > 1e-6 ? tdir.normalize() : new Vector3(1, 0, 0);
+      blast(0, G.clone().addScaledVector(up, 0.05), 40, true); L.blast[L.blast.length - 1].pig = true;      // (the crater and the heave only: the fittings get the spray below)
+      pigS.splash.push({ tau: 0, pos: G.clone().addScaledVector(up, 0.3), W: 12 });
+      fx(0, 'pigSplash', { pos: G.clone(), normal: up.clone(), dir: dir.clone(), tang: tdir, slide: Math.sqrt(Math.max(0, 1 - dir.y * dir.y)), scale: 1.15, ground: true });
+      ev(1e-4, 'burst', '600 MJ 砸进地面 — 砸出一个坑，泥土和碎肉泼向车辆', { cls: 'burst', pos: G.clone(), lab: '砸进地面' });
+    } else if (boom) { st_v = 60; fragMarks = 12; burstShell(G.clone().addScaledVector(up, mine ? 0.06 : 0.15), dir, 0, mine ? '地雷在车下爆炸 · ' + sh.fill + ' kg TNT' : '近失弹落地爆炸 · 距车体 ' + near.dist.toFixed(1) + ' m', true); fragMarks = 0; out.burst = true; }
+    else if (sh.type === 'fire') {             // a Molotov on the ground: it burns there
+      fx(0, 'glassShatter', { pos: G.clone(), normal: up.clone() }); fx(1e-4, 'fireWhoosh', { pos: G.clone(), normal: up.clone(), scale: 1 });
+      L.extFire = { tau: 2e-4, pos: G.clone().addScaledVector(up, 0.03), n: up.clone(), part: 'ground' }; ev(1e-4, 'fire', '燃烧瓶在地上碎开燃烧', { cls: 'fire', pos: G.clone(), lab: '起火' });
+    }
     else { fx(0, 'sparks', { pos: G.clone(), dir: up, n: 26, speed: 4, spread: 0.9 }); fx(0, 'shock', { pos: G.clone(), normal: up, scale: 0.4 }); }
     out.endTau = 0;
   } else if (!first) {
@@ -449,6 +596,17 @@ function simulateShot(P) {
       if (h.type === 'armor') {
         const S = h.solid, nIn = h.nIn ? h.nIn.clone() : dir.clone().negate();
         curPart = S.part; curPlate = S;
+        if (sh.type === 'fire') {                          // a Molotov breaks on the first thing it meets
+          if (plateCount === 0) out.firstHit = { plate: S, th: 0, Tn: 0, los: 0, req: 0, P: 0, pr: 0, roll: 0, point: pos.clone(), normal: nIn.clone(), outcome: 'noPen' };
+          molotov(S, nIn, tau); st.alive = false; key({ alive: false, shatter: true }); break;
+        }
+        if (S.era && pigS) {                               // the pig: every tile under its footprint fires at once (pigFootprint), it ploughs on through them
+          if (contact++ === 0) { ev(tau, 'impact', '命中 Relikt 反应装甲', { cls: 'info', pos: pos.clone(), plate: S.id, lab: '反应装甲' }); pigFootprint(pos, nIn, tau); pigS.first = pigS.first || { pos: pos.clone(), n: nIn.clone(), S, tau }; }
+          if (!pigS.era.has(S.id)) { pigS.era.add(S.id); L.era.push({ tau, id: S.id }); fx(tau, 'eraBlast', { pos: pos.clone(), normal: nIn.clone(), scale: 0.95 }); }
+          st.P *= eraEffect(sh).mult;
+          const pathE = h.t1 - h.t0; pos.addScaledVector(dir, pathE + 0.001); tau += pathE / Math.max(st.v, 100); key({});
+          continue;
+        }
         if (S.era) {                                       // reactive-armour brick: fires, weakens the threat, is consumed
           const ef = eraEffect(sh), fired = rng.next() < ef.trig, pathE = h.t1 - h.t0;
           if (contact++ === 0) {
@@ -467,6 +625,10 @@ function simulateShot(P) {
             }
             if (sh.type === 'heat' && !jet) { jet = true; blast(tau, pos.clone().addScaledVector(nIn, 0.08), sh.fill * 0.75, true); ev(tau, 'jet', '聚能射流形成 (已被反应装甲削弱)', { cls: 'burst', pos: pos.clone() }); fx(tau, 'flash', { pos: pos.clone(), scale: 0.9 }); }
           } else ev(tau, 'era', '反应装甲未起爆 (哑火)', { cls: 'info', pos: pos.clone() });
+          if (sh.type === 'hesh') {                        // the squash head goes off on the cassette: its pat never touches the armour behind
+            st.alive = false; key({ alive: false, burst: true }); st_v = 40; out.burst = true; if (out.outcome === 'miss') out.outcome = 'noPen';
+            decal(tau, 'scorch', pos, nIn, 0.9); burstShell(pos.clone().addScaledVector(nIn, 0.08), dir, tau, '碎甲弹在反应装甲上压扁起爆 — 主装甲只受到冲击'); break;
+          }
           pos.addScaledVector(dir, pathE + 0.001); tau += pathE / Math.max(jet ? 8200 : st.v, 100); key({});
           continue;
         }
@@ -483,14 +645,16 @@ function simulateShot(P) {
         else outcome = 'stop';
         if (plateCount === 0) {
           out.firstHit = { plate: S, th, Tn: e.Tn, los: e.los, req, P: st.P, pr, roll, point: pos.clone(), normal: nIn.clone(), outcome };
-          ev(tau, 'impact', '命中 ' + S.cn + ' · ' + Math.round(e.Tn) + ' mm · 入射角 ' + Math.round(th) + '° · 需穿深 ' + Math.round(req) + ' mm', { cls: 'info', pos: pos.clone(), plate: S.id, lab: Math.round(e.Tn) + ' mm · ' + Math.round(th) + '°' });
-          fx(tau, 'impactFlash', { pos: pos.clone(), normal: nIn.clone(), scale: 0.5 * Math.sqrt(sh.cal / 88) + 0.2 });
+          ev(tau, 'impact', '命中 ' + S.cn + ' · ' + Math.round(e.Tn) + ' mm · 入射角 ' + Math.round(th) + '° · 需' + (pigS ? '冲穿 ' : '穿深 ') + Math.round(req) + ' mm', { cls: 'info', pos: pos.clone(), plate: S.id, lab: Math.round(e.Tn) + ' mm · ' + Math.round(th) + '°' });
+          if (pigS) { if (contact++ === 0) pigFootprint(pos, nIn, tau); pigS.first = pigS.first || { pos: pos.clone(), n: nIn.clone(), S, tau }; }      // (no hot steel flash: the pig's own look is its splash)
+          else fx(tau, 'impactFlash', { pos: pos.clone(), normal: nIn.clone(), scale: 0.5 * Math.sqrt(sh.cal / 88) + 0.2 });
         }
         plateCount++;
         const outerPart = S.kind === 'soft' || S.id.startsWith('barrel'); if (!outerPart) mainCount++;        // (through the gun barrel is not into the vehicle)
         const decides = outerPart ? mainCount === 0 : mainCount === 1;       // a skirt or a road wheel only decides when the round ends there (it stops / bounces off before any armour)
-        if (S.id.startsWith('barrel') || S.id.startsWith('mantlet')) { if (S.id.startsWith('barrel') && !L.barrel) { L.barrel = true; ev(tau, 'barrel', '炮管 被击中', { cls: 'warn', pos: pos.clone() }); } }
+        if (S.id.startsWith('barrel') || S.id.startsWith('mantlet')) { if (S.id.startsWith('barrel') && !L.barrel) { L.barrel = true; ev(tau, 'barrel', pigS ? '炮管被 300 kg 的猪拦腰砸中 — 当场折弯，炮架被扯坏' : '炮管 被击中', { cls: 'warn', pos: pos.clone() }); if (pigS) { pigS.barrel = true; if (TANK.moduleById.breech) hurtMachine(TANK.moduleById.breech, 260, tau + 1e-5, pos); } } }
 
+        if (sh.type === 'hesh' && outcome !== 'ricochet') { heshHit(h, S, e, th, tau, outerPart); st.alive = false; key({ alive: false, burst: true }); out.burst = true; break; }
         if (outcome === 'ricochet') {
           if (decides) out.outcome = 'ricochet';
           const Dt = dir.clone().addScaledVector(nIn, -dir.dot(nIn));            // tangential part
@@ -514,8 +678,9 @@ function simulateShot(P) {
 
         if (outcome === 'stop' || outcome === 'partial') {
           if (decides) { out.outcome = outcome === 'partial' ? 'partial' : 'noPen'; if (outerPart) out.stopBy = S.cn; }
-          ev(tau, 'noPen', jet ? '射流在 ' + S.cn + ' 处耗尽 — 未能贯穿' : outcome === 'partial' ? (sh.type === 'blunt' ? '铁坨把 ' + S.cn + ' 砸凹、内壁崩落 — 未砸穿' : '未击穿 — 装甲内壁崩落(部分贯穿)')
-            : sh.type === 'blunt' ? '铁坨砸在 ' + S.cn + ' 上碎成几大块 — 未砸穿' : '未击穿 — ' + (sh.breach ? '接触爆炸炸不穿 ' + Math.round(e.Teq) + ' mm 装甲' : sh.type === 'he' ? '表面爆炸' : sh.type === 'heat' ? '射流侵彻深度不足' : '弹体碎裂'), { cls: 'bad', pos: pos.clone(), lab: jet ? '射流耗尽' : sh.type === 'blunt' ? '砸碎' : '未击穿' });
+          if (pigS) { pigStop(h, S, e, th, outcome === 'partial', tau); st.alive = false; key({ alive: false, shatter: true }); break; }
+          ev(tau, 'noPen', jet ? '射流在 ' + S.cn + ' 处耗尽 — 未能贯穿' : outcome === 'partial' ? (sh.type === 'blunt' ? bluntName + '把 ' + S.cn + ' 砸凹、内壁崩落 — 未砸穿' : '未击穿 — 装甲内壁崩落(部分贯穿)')
+            : sh.type === 'blunt' ? bluntName + '砸在 ' + S.cn + ' 上碎成几大块 — 未砸穿' : '未击穿 — ' + (sh.breach ? '接触爆炸炸不穿 ' + Math.round(e.Teq) + ' mm 装甲' : sh.type === 'he' ? '表面爆炸' : sh.type === 'heat' ? '射流侵彻深度不足' : '弹体碎裂'), { cls: 'bad', pos: pos.clone(), lab: jet ? '射流耗尽' : sh.type === 'blunt' ? '砸碎' : '未击穿' });
           const iDent = decal(tau, 'dent', pos, nIn, 0.3 + sh.cal / 380);
           const iScorch = decal(tau + 1e-6, 'scorch', pos, nIn, 0.5 + sh.cal / 250);
           dmgRec({ kind: 'stop', tau, pIn: pos.clone(), nIn: nIn.clone(), iIn: h.iIn, dirIn: dir.clone(), th, Tn: e.Tn, req, Pw: st.P, jet, partial: outcome === 'partial', dDent: iDent, dScorch: iScorch });
@@ -539,7 +704,7 @@ function simulateShot(P) {
             ev(tau, 'burst', '破甲弹引爆 (战斗部在外部起爆)', { cls: 'burst', pos: pos.clone() });
           } else if (jet) { fx(tau, 'sparks', { pos: pos.clone(), dir: nIn.clone().negate(), n: 40, speed: 5, spread: 0.6 }); } else if (sh.type === 'he' && sh.fill >= 5) {
             // rocket / bomb against armour it cannot breach: the full burst on the surface (fireball, fragments, blast on the fittings and through the hull)
-            st_v = 40; burstShell(pos.clone().addScaledVector(nIn, 0.12), dir, tau, (sh.cat === '航弹' ? '航弹' : '火箭弹') + '在 ' + S.cn + ' 表面爆炸'); out.burst = true;
+            st_v = 40; burstShell(pos.clone().addScaledVector(nIn, 0.12), dir, tau, (sh.cat === '航弹' ? '航弹' : sh.cat === '炮兵' ? '炮弹' : '火箭弹') + '在 ' + S.cn + ' 表面爆炸'); out.burst = true;
           } else if (sh.type === 'he') {
             fx(tau, 'fireball', { pos: pos.clone().addScaledVector(nIn, 0.15), scale: 0.65 }); fx(tau, 'flash', { pos: pos.clone(), scale: 1.6 }); blast(tau, pos.clone().addScaledVector(nIn, 0.15), sh.fill, true);
             ev(tau, 'burst', 'HE 在装甲表面爆炸', { cls: 'burst', pos: pos.clone() });
@@ -567,15 +732,19 @@ function simulateShot(P) {
         const tCross = path / Math.max(0.5 * (vIn + vOut), 20);
         const exitPos = pos.clone().addScaledVector(dir, path);
         const nOut = h.nOut ? h.nOut.clone() : dir.clone();
-        L.cross.push({ tauIn: tau, tauOut: tau + tCross, plate: S, first: plateCount === 1, fast: !!sh.breach });     // fast: a contact explosion, no slow-motion window - it goes off as it touches
+        L.cross.push({ tauIn: tau, tauOut: tau + tCross, plate: S, first: plateCount === 1, fast: !!sh.breach || !!pigS });     // fast: a contact explosion, no slow-motion window - it goes off as it touches (the pig: the whole blow lasts a millisecond)
         const penTxt = sh.breach ? '接触爆炸炸穿 ' + S.cn + ' (' + Math.round(e.Teq) + ' mm / 可炸穿约 ' + Math.round(st.P) + ' mm)'
-          : sh.type === 'blunt' ? '铁坨砸穿 ' + S.cn + ' · 冲塞 ' + Math.round(req) + ' mm / 剩余 ' + Math.round(res.P) + ' mm'
+          : sh.type === 'blunt' ? bluntName + '砸穿 ' + S.cn + ' · 冲塞 ' + Math.round(req) + ' mm / 剩余 ' + Math.round(res.P) + ' mm'
+          : pigS ? '猪把 ' + S.cn + (outerPart ? ' 撞开' : ' 整块冲塞穿透') + ' · 需 ' + Math.round(req) + ' / 剩余 ' + Math.round(res.P) + ' mm'
           : '击穿 ' + S.cn + (plateCount === 1 ? '! 需穿深 ' + Math.round(req) + ' / 剩余 ' + Math.round(res.P) + ' mm' : ' (剩余 ' + Math.round(res.P) + ' mm)');
-        ev(tau, 'pen', penTxt, { cls: 'pen', pos: pos.clone(), lab: sh.breach ? '炸穿!' : sh.type === 'blunt' ? '砸穿!' : plateCount === 1 ? '击穿!' : '击穿 ' + S.cn });
+        ev(tau, 'pen', penTxt, { cls: 'pen', pos: pos.clone(), lab: sh.breach ? '炸穿!' : sh.type === 'blunt' ? '砸穿!' : pigS ? (outerPart ? '撞开' : '冲穿!') : plateCount === 1 ? '击穿!' : '击穿 ' + S.cn });
         const tauIn = tau, pEnter = pos.clone(), Pw0 = st.P, iHole = decal(tau, 'hole', pos, nIn, 0.3 + sh.cal / 330);
-        fx(tau, 'sparks', { pos: pos.clone(), dir: nIn.clone(), n: 60, speed: 5, spread: 0.8 });
-        fx(tau, 'shock', { pos: pos.clone(), normal: nIn.clone(), scale: 0.5 + sh.cal / 400 });
-        fx(tau, 'impactFlash', { pos: pos.clone(), normal: nIn.clone(), scale: 0.45 + sh.cal / 300 });
+        fx(tau, 'sparks', { pos: pos.clone(), dir: nIn.clone(), n: pigS ? 30 : 60, speed: 5, spread: 0.8 });
+        if (sh.du && !outerPart) { fx(tau, 'duFlash', { pos: pos.clone(), normal: nIn.clone(), scale: 1 }); decal(tau + 1e-6, 'scorch', pos, nIn, 0.55); }      // the uranium flashes as it erodes: a burnt ring round the hole
+        if (!pigS) {
+          fx(tau, 'shock', { pos: pos.clone(), normal: nIn.clone(), scale: 0.5 + sh.cal / 400 });
+          fx(tau, 'impactFlash', { pos: pos.clone(), normal: nIn.clone(), scale: 0.45 + sh.cal / 300 });
+        }
         if (sh.type === 'heat' && plateCount === 1) {
           ev(tau, 'jet', '聚能射流形成 · 射流穿深 ' + Math.round(st.P) + ' mm', { cls: 'burst', pos: pos.clone() });
           fx(tau, 'fireball', { pos: pos.clone().addScaledVector(nIn, 0.05), scale: 0.4 }); fx(tau, 'flash', { pos: pos.clone(), scale: 1.2 }); blast(tau, pos.clone().addScaledVector(nIn, 0.08), sh.fill * 0.75, true);
@@ -592,7 +761,27 @@ function simulateShot(P) {
         const Tn = e.Tn;
         const iExit = decal(tau, 'exit', exitPos, nOut, 0.42 + sh.cal / 260);
         dmgRec({ kind: 'pen', tau: tauIn, pIn: pEnter, nIn: nIn.clone(), iIn: h.iIn, dirIn: dir.clone(), pOut: exitPos.clone(), nOut: nOut.clone(), iOut: h.iOut, path, th, Tn: e.Tn, req, Pw: Pw0, jet, dHole: iHole, dExit: iExit });
-        fx(tau, 'exitFlash', { pos: exitPos.clone(), dir: ndir.clone(), scale: 0.4 + sh.cal / 300 });
+        if (pigS) {
+          // the share of the pig that arrived before the plug tore free splashes back out of the hole; the plug (a disc of its diameter) and the rest go in.
+          // Through a skirt, a wheel or the track it barely slows: it tears the part open on its way.
+          const vn0 = vIn * Math.max(cosT, 0.02), pp = pigPunch(e.Teq / 1000, vn0), back = outerPart ? 0.05 : clamp(1 - pp.frac, 0.04, 0.7);
+          let tdir = dir.clone().addScaledVector(nIn, -dir.dot(nIn)); tdir = tdir.lengthSq() > 1e-6 ? tdir.normalize() : perpBasis(nIn)[0];
+          fx(tauIn, 'pigSplash', { pos: pEnter.clone(), normal: nIn.clone(), dir: dir.clone(), tang: tdir.clone(), slide: Math.sqrt(Math.max(0, 1 - cosT * cosT)), scale: outerPart ? 0.25 : 0.4 + 1.3 * back, pen: true });
+          if (!(S.kind === 'soft' && S.group === 'gear')) decal(tauIn + 1e-6, 'splat', pEnter, nIn, 1.3 + 2.0 * back, { dirAlong: tdir.clone() });
+          pigS.splash.push({ tau: tauIn, pos: pEnter.clone().addScaledVector(nIn, 0.15), W: outerPart ? 3 : 6 + 22 * back });
+          fx(tau, 'pigSpray', { pos: exitPos.clone(), dir: ndir.clone(), scale: outerPart ? 0.5 : 1.0 });
+          if (!outerPart) {
+            if (!pigS.enter) {
+              const Ein = 0.5 * sh.mass * vIn * vIn * (1 - back) * Math.pow(clamp(res.P / Math.max(Pw0, 1), 0, 1), 2);      // (the plug's energy is the pig's: what came in, less the shear work)
+              pigS.enter = { pos: pEnter.clone(), exit: exitPos.clone(), n: nIn.clone(), S, tau: tauIn, vn: vn0, back, mPlug: pp.mp, E: Ein };
+              ev(tau + 1e-5, 'plug', '冲下一块 Ø0.56 m、约 ' + Math.round(pp.mp) + ' kg 的钢塞 — 被身后约 ' + Math.round(sh.mass * (1 - back)) + ' kg 的猪推着以约 ' + Math.round(clamp(pp.uEnd, 300, 2000) / 10) * 10 + ' m/s 冲进车内', { cls: 'pen', pos: exitPos.clone(), lab: '钢塞 ' + Math.round(pp.mp) + ' kg' });
+              if (pigInside(exitPos.clone().addScaledVector(ndir, 0.3))) pigSteam(exitPos.clone().addScaledVector(ndir, 0.3), S, tau + 1e-5, Ein);
+            }
+            pigSweep(exitPos, ndir, tau, Math.max(st.v, 50));
+          }
+        }
+        if (!pigS) fx(tau, 'exitFlash', { pos: exitPos.clone(), dir: ndir.clone(), scale: 0.4 + sh.cal / 300 });
+        if (sh.du && !outerPart && !L.duIn) { L.duIn = true; fx(tau, 'duBurn', { pos: exitPos.clone(), dir: ndir.clone() }); ev(tau + 1e-5, 'du', '贫铀碎屑在车内自燃 — 一团约 3000 °C 的白热火花', { cls: 'fire', pos: exitPos.clone(), lab: '贫铀燃烧' }); }
         const thinF = clamp(Tn / 60, 0.25, 1.4);
         if (jet) {
           const nBAD = Math.round(sh.spallN * thinF), vJ = 2600;
@@ -602,7 +791,7 @@ function simulateShot(P) {
           const nSp = Math.round(sh.spallN * thinF * (0.55 + 0.9 * ratio));
           const vRef = Math.max(st.v, 120) * sh.spallV;
           emitSpall(exitPos, ndir, nSp, sh.spallCone, vRef * 1.4, tau, Math.min(0.12, 0.02 + sh.cal / 900), 1.0 * thinF, 'spall');
-          if (sh.type !== 'he' && Tn > 25 && ratio > 0.45) {   // plug
+          if (sh.type !== 'he' && !pigS && Tn > 25 && ratio > 0.45) {   // plug (the pig's plug goes on with it as the body itself)
             const dPlug = Math.min(sh.cal * 0.9, Tn * 1.3) / 1000, mPlug = clamp(7850 * PI * Math.pow(dPlug / 2, 2) * (Tn / 1000) * 0.8, 0.05, 3.5);
             traceFrag(exitPos.clone().addScaledVector(ndir, 0.03), ndir.clone(), Math.max(st.v, 60) * 0.9, mPlug, tau, 'plug', 2.2);
           }
@@ -610,7 +799,7 @@ function simulateShot(P) {
         // HE shell that perforated a thin plate: explode right behind it
         if (sh.type === 'he') {
           st.alive = false; key({ alive: false, burst: true, pos: exitPos.clone() });
-          st_v = 120; burstShell(exitPos.clone().addScaledVector(ndir, 0.18), ndir, tau + 3e-5, sh.breach ? (sh.cat === '航弹' ? '航弹' : '火箭弹') + '炸开 ' + S.cn + ' · 冲击波在车内爆开' : 'HE 炸穿薄装甲 · 车内爆炸');
+          st_v = 120; burstShell(exitPos.clone().addScaledVector(ndir, 0.18), ndir, tau + 3e-5, sh.breach ? (sh.cat === '航弹' ? '航弹' : sh.cat === '炮兵' ? '炮弹' : '火箭弹') + '炸开 ' + S.cn + ' · 冲击波在车内爆开' : 'HE 炸穿薄装甲 · 车内爆炸');
           out.burst = true; break;
         }
         dir = ndir; pos.addScaledVector(dir, 0.002);
@@ -630,7 +819,7 @@ function simulateShot(P) {
       {
         const m = h.mod, path = h.t1 - h.t0;
         const wasHit = MS[m.id].hit;
-        moduleDirectHit(m, tau, pos, path, jet);
+        if (!(pigS && pigS.swept.has(m.id))) moduleDirectHit(m, tau, pos, path, jet);      // (the pig's sweep hit it already)
         const loss = m.res * path * (jet ? 0.55 : 1);
         const Pbefore = st.P;
         if (loss >= Pbefore && Pbefore > 0 && !(jet && m.type === 'crew')) {
@@ -639,7 +828,7 @@ function simulateShot(P) {
           const sStop = path * f; const tStop = sStop / speed;
           tau += tStop; pos.addScaledVector(dir, sStop); st.P = 0; st.v = 0;
           key({ alive: false, embedded: true });
-          ev(tau, 'stuck', '弹体停留于 ' + m.cn + ' 内', { cls: 'info', pos: pos.clone() });
+          ev(tau, 'stuck', pigS ? '钢塞和猪的残余停在 ' + m.cn + ' 里' : '弹体停留于 ' + m.cn + ' 内', { cls: 'info', pos: pos.clone() });
           if (st.fuzeAt !== null && sh.fill > 0) { st_v = 30; tau = Math.max(tau, st.fuzeAt); burstShell(pos.clone(), dir, tau, '弹体在 ' + m.cn + ' 内起爆'); out.burst = true; }
           else if (jet) { /* jet consumed */ }
           st.alive = false; break;
@@ -654,7 +843,10 @@ function simulateShot(P) {
     }
     // unresolved burst if the shell is still alive with a running fuze
     if (st.alive && st.fuzeAt !== null && sh.fill > 0) { const sB = Math.max(0, (st.fuzeAt - tau) * Math.max(st.v, 25)); pos.addScaledVector(dir, sB); tau = st.fuzeAt; st_v = st.v; key({ alive: false, burst: true }); burstShell(pos, dir, tau, '引信起爆'); out.burst = true; st.alive = false; }
-    else if (st.alive) { const fp = pos.clone().addScaledVector(dir, 12); key({ fly: true, pos: fp, tau: tau + 12 / Math.max(st.v, 25) }); }
+    else if (st.alive) {
+      const fp = pos.clone().addScaledVector(dir, 12); key({ fly: true, pos: fp, tau: tau + 12 / Math.max(st.v, 25) });
+      if (pigS && pigS.enter) pigS.exit = { dir: dir.clone(), p: 0.55 * sh.mass * st.v * clamp(st.P / Math.max(rg.pen, 1), 0, 1) };     // what flies out of the far side takes its momentum with it
+    }
     out.endTau = tau;
   }
 
@@ -756,9 +948,55 @@ function simulateShot(P) {
     }
     for (const m of TANK.modules) if (m.type !== 'crew' && m.type !== 'ammo') { addMark(Tfirst + 0.1, m.id, { char: 0.7, heat: 0.5 }); }
   }
+  const finHurt = (m, dmg, T) => {
+    const s = fin[m.id]; if (s.dead) return; s.hp = Math.max(0, s.hp - dmg); s.hit = true;
+    if (s.hp <= 0) { s.dead = true; addMark(T, m.id, { dead: true, hp01: 0 }); addEv(T, 'crewKO', m.cn + ' 阵亡', { cls: 'kill', mod: m.id, pos: m.center.clone() }); }
+    else if (s.hp < 62 && !s.wounded) { s.wounded = true; addMark(T, m.id, { wounded: true, hp01: s.hp / s.hp0 }); addEv(T, 'crewWound', m.cn + ' 重伤', { cls: 'warn', mod: m.id, pos: m.center.clone() }); }
+  };
   // 4) turret blow-off
   let turretBlow = null;
-  if (!TANK.blown && (detRounds >= 14 || dets.some(d => d.mod.id === 'amC'))) {             // (a turret an earlier shot blew off lies on the ground already)
+  // 4a) the pig: the momentum it leaves (a splash flows out a little backwards: x1.2 on the normal part, the sheet drags 12 % of the sliding part; what got in
+  //     stays in, less what flew out of the far side).  On the turret it is ~1 GN for 0.6 ms - hundreds of times what the ring is made for: the basket and the
+  //     lower race ram the hull's ring edge (40 % of it goes into the hull there) and the turret is torn off and thrown with the rest - before any cook-off.
+  //     In the crew compartment its steam lifts the turret off instead (10+ bar on the 3.7 m2 ring opening: ~4 MN against 12 t).
+  let pigLoad = null;
+  const pigRoom = (p, d) => { if (APP.venue === 'range') return 60; let t = 1e9; if (Math.abs(d.x) > 1e-4) t = Math.min(t, ((d.x > 0 ? 27 : -27) - p.x) / d.x); if (Math.abs(d.z) > 1e-4) t = Math.min(t, ((d.z > 0 ? 31 : -31) - p.z) / d.z); return Math.max(4, t); };   // (the hangar walls stop it)
+  if (pigS && (pigS.stop || pigS.enter)) {
+    const s = pigS.stop, en = pigS.enter, J = new Vector3(), at = new Vector3();
+    if (s) { J.copy(s.n).multiplyScalar(-sh.mass * s.vn * 1.2).addScaledVector(s.tdir, sh.mass * s.vt * 0.12); at.copy(s.pos); }
+    else { J.copy(P.d).multiplyScalar(sh.mass * rg.v * 1.05); if (pigS.exit) J.addScaledVector(pigS.exit.dir, -pigS.exit.p); at.copy(en.pos).lerp(pos, 0.4); }
+    const struck = (s || en).S, Tp = TofTau((s || en).tau);
+    pigLoad = { J, J0: J.clone(), at, T: Tp, turret: false };
+    // the ring gives way to a sideways blow (it is made to carry the turret's weight and the recoil), or to a downward one on the overhang (bustle / front: the turret
+    // pivots over the ring's edge); a blow straight down onto the ring itself is taken by the hull and the suspension
+    const ringC = TANK.hull.localToWorld(new Vector3(0, TK.YR, TK.RZ)), lever = Math.hypot(at.x - ringC.x, at.z - ringC.z), Jh = new Vector3(J.x, 0, J.z), Jv = J.y;
+    if (struck && struck.part !== 'hull' && !TANK.blown && (Jh.length() > 1e5 || (Jv < -1.5e5 && lever > 0.9))) {
+      const Jt = Jh.clone().multiplyScalar(0.6), at0 = at.clone(); pigLoad.J = Jh.clone().multiplyScalar(0.4).setY(Jv < 0 ? Jv : 0.4 * Jv); pigLoad.at = ringC; pigLoad.turret = true;
+      Jt.y = Jv > 0 ? 0.6 * Jv : 0;
+      const qh = TANK.hull.getWorldQuaternion(new Quaternion()).invert(), vh = new Vector3(Jt.x, 0, Jt.z).multiplyScalar(1 / VS_MT).applyQuaternion(qh); vh.y = 0;
+      const pivot = Jv < 0 ? Math.min(4, 0.125 * -Jv * Math.min(lever, 2.5) / VS_MT) : 0;
+      const vUp = clamp(Jt.y / VS_MT + 3 + 0.2 * vh.length() + pivot, 5, 13), roll = TB_ROLLS[Math.floor(rng.next() * TB_ROLLS.length) % TB_ROLLS.length], land = -0.12 - turretLowest(roll) - (TK.YR + 0.003);
+      const tlf = (vUp + Math.sqrt(vUp * vUp + 4 * 4.9 * (-land))) / 9.8, ang = vh.lengthSq() > 1e-6 ? Math.atan2(vh.z, vh.x) : rng.range(0, TAU);
+      const tw = TANK.turret.getWorldPosition(new Vector3()), room = pigRoom(tw, new Vector3(Jt.x, 0, Jt.z).normalize());
+      const dist = Math.max(1.9 * Math.abs(Math.cos(ang)) + 3.4 * Math.abs(Math.sin(ang)) + 3.9, Math.min(vh.length() * tlf, room));
+      // it spins about its own centre of mass with the angular impulse of an off-centre blow (I ~ 24 / 36 / 24 t m2; rates capped for the eye)
+      const Lt = new Vector3().subVectors(at0, TANK.turret.localToWorld(new Vector3(0, 0.3, -0.4))).cross(Jt).applyQuaternion(qh);
+      turretBlow = { T: Tp + 0.01, vUp, land, tl: tlf, vLat: new Vector3(Math.cos(ang) * dist / tlf, 0, Math.sin(ang) * dist / tlf), spin: new Vector3(clamp(Lt.x / 24000, -5, 5), clamp(Lt.y / 36000, -6, 6), clamp(Lt.z / 24000, -5, 5)),
+        rest: { roll, yaw: Math.atan2(Math.cos(ang), Math.sin(ang)) + rng.range(-1.6, 1.6) }, blast: true, pig: true, v0: Math.hypot(vh.length(), vUp) };
+      addEv(turretBlow.T, 'turretBlow', '猪的冲量把炮塔从座圈上撞飞! (约 ' + Math.round(turretBlow.v0) + ' m/s)', { cls: 'boom', pos: tw.clone() });
+      for (const m of TANK.modules) if (m.type === 'crew' && m.frame === 'turret') finHurt(m, 160, turretBlow.T + 0.02);                   // the men in the turret go with it
+      Tlast = Math.max(Tlast, turretBlow.T + tlf + 2);
+    }
+  }
+  if (pigS && pigS.steam && !pigS.steam.bay && !turretBlow && !TANK.blown && pigS.steam.E > 4e7) {
+    const sm = pigS.steam, Tb = TofTau(sm.tau) + 0.03, vUp = clamp(5 + sm.E / 1.2e8, 6, 11), ang = rng.range(0, TAU);
+    const roll = TB_ROLLS[Math.floor(rng.next() * TB_ROLLS.length) % TB_ROLLS.length], land = -0.12 - turretLowest(roll) - (TK.YR + 0.003), tlf = (vUp + Math.sqrt(vUp * vUp + 4 * 4.9 * (-land))) / 9.8;
+    const dist = 1.9 * Math.abs(Math.cos(ang)) + 3.4 * Math.abs(Math.sin(ang)) + 3.6 + rng.range(0.5, 3);
+    turretBlow = { T: Tb, vUp, land, tl: tlf, vLat: new Vector3(Math.cos(ang) * dist / tlf, 0, Math.sin(ang) * dist / tlf), spin: new Vector3(rng.range(-1.4, 1.4), rng.range(-1, 1), rng.range(-1.8, 1.8)), rest: { roll, yaw: Math.atan2(Math.cos(ang), Math.sin(ang)) + rng.range(-1.6, 1.6) }, blast: true, steam: true };
+    addEv(Tb, 'turretBlow', '车内的蒸汽压力把炮塔掀离座圈!', { cls: 'boom', pos: TANK.turret.getWorldPosition(new Vector3()) });
+    Tlast = Math.max(Tlast, Tb + tlf + 2);
+  }
+  if (!turretBlow && !TANK.blown && (detRounds >= 14 || dets.some(d => d.mod.id === 'amC'))) {             // (a turret an earlier shot blew off lies on the ground already)
     const Tb = Math.min(...dets.map(d => d.T)) + 0.12 + rng.range(0, 0.12);
     // Everything is random (flight direction over 360°, launch speed, distance, tumble, and the RESTING pose: upright / upside-down / on its side, gun heading).
     // Only the landing physics is constrained: the 4.9 m long turret (≈ 3.6 m radius about the ring centre) comes down CLEAR of the hull footprint (half extents 1.9 x 3.4 m)
@@ -775,11 +1013,6 @@ function simulateShot(P) {
     Tlast = Math.max(Tlast, Tb + 4);
   }
   // 4b) bombs and rockets bursting outside (62_cumulative.js): the crater they dig, the turret torn off its ring by the blast alone, the whole vehicle thrown
-  const finHurt = (m, dmg, T) => {
-    const s = fin[m.id]; if (s.dead) return; s.hp = Math.max(0, s.hp - dmg); s.hit = true;
-    if (s.hp <= 0) { s.dead = true; addMark(T, m.id, { dead: true, hp01: 0 }); addEv(T, 'crewKO', m.cn + ' 阵亡', { cls: 'kill', mod: m.id, pos: m.center.clone() }); }
-    else if (s.hp < 62 && !s.wounded) { s.wounded = true; addMark(T, m.id, { wounded: true, hp01: s.hp / s.hp0 }); addEv(T, 'crewWound', m.cn + ' 重伤', { cls: 'warn', mod: m.id, pos: m.center.clone() }); }
-  };
   const big = L.blast.filter(b => b.W >= 20).map(b => Object.assign({}, b, { in: burstInside(b.pos) }));
   // a bomb that got INTO the hull: the pressure throws the turret off its ring (no cook-off needed) - the hull plates bulge outward (blastBulge)
   const inB = big.filter(b => b.in);
@@ -794,6 +1027,24 @@ function simulateShot(P) {
   const bigB = big.filter(b => !b.in).map(b => { const gy = vsGround(b.pos.x, b.pos.z); return { pos: b.pos, W: b.W, h: b.pos.y - gy, gy, T: TofTau(b.tau) }; });     // outside (on the armour, behind a skirt, on the ground)
   const pits = []; for (const b of bigB) { const c = vsPitFor(new Vector3(b.pos.x, b.gy, b.pos.z), b.W, b.h); if (c) { c.T = b.T; pits.push(c); } }
   let thrown = null; const preHull = vsHullYaw();
+  /** after vsThrowSim: a turret leaving the thrown hull flies from where the hull is then (or stays pinned under it), the crew is thrown about, the event */
+  const finishThrow = (T0, gnd) => {
+    if (thrown && turretBlow && !TANK.blown) {
+      thrown.T0 = T0;
+      if (vsLaunchFrame(turretBlow, thrown, gnd)) Tlast = Math.max(Tlast, turretBlow.T + turretBlow.tl + 2);
+      else { const e = events.find(q => q.kind === 'turretBlow'); if (e) { e.kind = 'info'; e.cls = 'warn'; e.text = '弹药在翻滚的车体内殉爆 — 炮塔没能飞出，被压在车下'; } turretBlow = null; }    // its ammunition went off with the hull already on its side / roof
+    }
+    if (thrown) {
+      thrown.T0 = T0; const Tl = T0 + Math.min(thrown.t1, Math.max(0.35, thrown.tImpact || 0.6)), vb = pigS ? '撞' : '炸', by = pigS ? '猪的冲量' : '冲击波';
+      const sev = thrown.kind === 'roof' ? [55, 105] : thrown.kind === 'side' ? [40, 85] : thrown.impact > 4 ? [20, 55] : thrown.vmax > 3 ? [10, 30] : null;
+      if (sev) for (const m of TANK.modules) if (m.type === 'crew') finHurt(m, rng.range(sev[0], sev[1]), Tl + rng.range(0, 0.1));       // thrown about inside a tumbling hull
+      const lift = thrown.rise >= 0.25 ? '被掀离地面约 ' + thrown.rise.toFixed(1) + ' m，' : '';
+      const txt = thrown.kind === 'roof' ? '车辆' + lift + '被' + vb + '翻 — 底朝天' : thrown.kind === 'side' ? '车辆' + lift + '被掀翻 — 侧翻' : thrown.kind === 'tilt' ? '车辆被掀起，斜卡在地上 (倾斜 ' + Math.round(thrown.tilt) + '°)'
+        : thrown.kind === 'rock' ? '车辆被' + by + '震得在悬挂上剧烈摇晃 (约 ' + Math.round(thrown.rock) + '°)' : lift ? '车辆一侧' + lift + '又摔回地面，被推开 ' + thrown.shift.toFixed(1) + ' m' : '车辆被' + by + '推开 ' + thrown.shift.toFixed(1) + ' m';
+      addEv(Tl, 'throw', txt, { thud: thrown.kind !== 'rock', cls: thrown.kind === 'shove' || thrown.kind === 'rock' ? 'warn' : 'boom', pos: TANK.root.getWorldPosition(new Vector3()).add(new Vector3(0, 1, 0)), lab: thrown.kind === 'roof' ? '翻车!' : thrown.kind === 'side' ? '侧翻!' : thrown.kind === 'tilt' ? '掀起!' : thrown.kind === 'rock' ? '剧烈摇晃' : '推开 ' + thrown.shift.toFixed(1) + ' m' });
+      thrown.text = txt; Tlast = Math.max(Tlast, T0 + thrown.t1 + 1.2);
+    }
+  };
   if (bigB.length) {
     const rootM = TANK.root.matrixWorld.clone(), T0 = Math.min(...bigB.map(b => b.T)) + 0.02; let load = vsBlastLoad(bigB, rootM, TANK.blown);
     // the turret is held on its ring by its own weight: an impulse that gives its 12 t more than ~4.5 m/s (and lifts it) tears it off - no cook-off needed
@@ -813,23 +1064,19 @@ function simulateShot(P) {
     if (!load.noTur && turretBlow && turretBlow.blast) load = vsBlastLoad(bigB, rootM, true);
     const gnd = (x, z) => vsGroundWith(x, z, pits), sep = turretBlow && !turretBlow.blast && !load.noTur ? { t: Math.max(0, turretBlow.T - T0), vUp: turretBlow.vUp } : null;
     thrown = vsThrowSim(load, rootM, APP.pose.hullYaw, gnd, (P.seed ^ 0x2545f491) >>> 0, sep);
-    if (thrown && turretBlow && !TANK.blown) {
-      thrown.T0 = T0;
-      if (vsLaunchFrame(turretBlow, thrown, gnd)) Tlast = Math.max(Tlast, turretBlow.T + turretBlow.tl + 2);
-      else { const e = events.find(q => q.kind === 'turretBlow'); if (e) { e.kind = 'info'; e.cls = 'warn'; e.text = '弹药在翻滚的车体内殉爆 — 炮塔没能飞出，被压在车下'; } turretBlow = null; }    // its ammunition went off with the hull already on its side / roof
-    }
-    if (thrown) {
-      thrown.T0 = T0; const Tl = T0 + Math.min(thrown.t1, Math.max(0.35, thrown.tImpact || 0.6));
-      const sev = thrown.kind === 'roof' ? [55, 105] : thrown.kind === 'side' ? [40, 85] : thrown.impact > 4 ? [20, 55] : thrown.vmax > 3 ? [10, 30] : null;
-      if (sev) for (const m of TANK.modules) if (m.type === 'crew') finHurt(m, rng.range(sev[0], sev[1]), Tl + rng.range(0, 0.1));       // thrown about inside a tumbling hull
-      const lift = thrown.rise >= 0.25 ? '被掀离地面约 ' + thrown.rise.toFixed(1) + ' m，' : '';
-      const txt = thrown.kind === 'roof' ? '车辆' + lift + '被炸翻 — 底朝天' : thrown.kind === 'side' ? '车辆' + lift + '被掀翻 — 侧翻' : thrown.kind === 'tilt' ? '车辆被掀起，斜卡在地上 (倾斜 ' + Math.round(thrown.tilt) + '°)'
-        : thrown.kind === 'rock' ? '车辆被冲击波震得在悬挂上剧烈摇晃 (约 ' + Math.round(thrown.rock) + '°)' : lift ? '车辆一侧' + lift + '又摔回地面，被推开 ' + thrown.shift.toFixed(1) + ' m' : '车辆被冲击波推开 ' + thrown.shift.toFixed(1) + ' m';
-      addEv(Tl, 'throw', txt, { thud: thrown.kind !== 'rock', cls: thrown.kind === 'shove' || thrown.kind === 'rock' ? 'warn' : 'boom', pos: TANK.root.getWorldPosition(new Vector3()).add(new Vector3(0, 1, 0)), lab: thrown.kind === 'roof' ? '翻车!' : thrown.kind === 'side' ? '侧翻!' : thrown.kind === 'tilt' ? '掀起!' : thrown.kind === 'rock' ? '剧烈摇晃' : '推开 ' + thrown.shift.toFixed(1) + ' m' });
-      thrown.text = txt; Tlast = Math.max(Tlast, T0 + thrown.t1 + 1.2);
-    }
+    finishThrow(T0, gnd);
+  }
+  // 4c) the pig's momentum on the hull (all of it, or what the turret's ring passed on before it broke): shoved, rocked, rolled
+  if (pigLoad && !thrown) {
+    const rootM = TANK.root.matrixWorld.clone(), noTur = !!(turretBlow && turretBlow.blast) || TANK.blown, B = noTur ? VS_BODY.hull : VS_BODY.full, cg = B.cg.clone().applyMatrix4(rootM), J = pigLoad.J.clone();
+    if (J.y < 0) J.y *= 0.15;                                          // a blow downwards goes into the ground through the suspension (vsThrowSim's rigid contacts would bounce the hull up instead)
+    const load = { J, L: new Vector3().subVectors(pigLoad.at, cg).cross(J), Jt: new Vector3(), Jh: new Vector3(), cg, noTur }, T0 = pigLoad.T + 0.02;
+    const gnd = (x, z) => vsGroundWith(x, z, pits), sep = turretBlow && !turretBlow.blast ? { t: Math.max(0, turretBlow.T - T0), vUp: turretBlow.vUp } : null;
+    thrown = vsThrowSim(load, rootM, APP.pose.hullYaw, gnd, (P.seed ^ 0x2545f491) >>> 0, sep);
+    finishThrow(T0, gnd);
   }
   // 5) fire effects
+  if (L.extFire) fires.push({ T0: TofTau(L.extFire.tau), pos: L.extFire.pos.clone(), mod: 'ext', size: 0.75, ext: true });      // the Molotov's petrol, outside
   for (const f of L.fires) fires.push({ T0: TofTau(f.tau), pos: f.pos.clone(), mod: f.mod.id, size: f.mod.type === 'ammo' ? 0.9 : f.mod.type === 'fuel' ? 1.0 : 0.8 });
   for (const m of TANK.modules) if (S0[m.id].fire && m.type !== 'ammo' && !m.gone) fires.push({ T0: 0, pos: m.center.clone(), mod: m.id, size: m.type === 'fuel' ? 1.0 : 0.9, carried: true });     // still burning from an earlier shot
   if (thrown) {                                          // (the replay's flames are world-fixed: the ones that burn after the throw burn where the hull came to rest)
@@ -866,12 +1113,13 @@ function simulateShot(P) {
     // the armour held - but a big charge on it can still concuss the crew and knock spall off the inner face, a deep partial penetration scabs
     const any = TANK.modules.some(newly);
     headline = killNow ? '击毁' : any ? '未击穿 · 有毁伤' : '未击穿'; tone = killNow ? 'kill' : any ? 'pen' : 'bad';
-    lines.push(out.stopBy ? '炮弹被 ' + out.stopBy + ' 挡住' : out.outcome === 'partial' ? '装甲被侵彻但未贯穿，内壁崩落' : any ? '装甲没有被炸穿，但冲击和内壁崩落伤到了车内' : '装甲抵挡了这发炮弹');
+    lines.push(pigS ? (any ? '装甲没被冲穿，但这一下的冲量伤到了车里的人和设备' : '装甲挡住了这头猪') : out.stopBy ? '炮弹被 ' + out.stopBy + ' 挡住' : out.outcome === 'partial' ? '装甲被侵彻但未贯穿，内壁崩落' : any ? '装甲没有被炸穿，但冲击和内壁崩落伤到了车内' : '装甲抵挡了这发炮弹');
   }
   else if (out.outcome === 'miss') { headline = '未命中'; tone = 'bad'; lines.push('射线未接触车体'); }
   else if (out.outcome === 'near') {
     const any = TANK.modules.some(newly), nd = out.near.dist.toFixed(1);
-    if (sh.fill > 0) { headline = killNow ? '击毁' : any ? '近失弹 · 有毁伤' : '近失弹 · 无毁伤'; tone = killNow ? 'kill' : any ? 'pen' : 'bad'; lines.push('落在距车体 ' + nd + ' m 处爆炸 (' + (sh.fill >= 10 ? Math.round(sh.fill) : sh.fill.toFixed(1)) + ' kg TNT) — 破片和冲击波打向车辆'); }
+    if (sh.fill > 0) { headline = killNow ? '击毁' : any ? (mine ? '地雷 · 有毁伤' : '近失弹 · 有毁伤') : (mine ? '地雷 · 无毁伤' : '近失弹 · 无毁伤'); tone = killNow ? 'kill' : any ? 'pen' : 'bad'; lines.push(mine ? '地雷在车下爆炸 (' + sh.fill + ' kg TNT) — 冲击和破片从下面打在履带、负重轮和车底上' : '落在距车体 ' + nd + ' m 处爆炸 (' + (sh.fill >= 10 ? Math.round(sh.fill) : sh.fill.toFixed(1)) + ' kg TNT) — 破片和冲击波打向车辆'); }
+    else if (pigS) { headline = killNow ? '击毁' : any ? '近失弹 · 有毁伤' : '近失弹 · 无毁伤'; tone = killNow ? 'kill' : any ? 'pen' : 'bad'; lines.push('猪砸进距车体 ' + nd + ' m 处的地面 — 600 MJ 砸出一个坑，泥土和碎肉泼向车辆'); }
     else { headline = '未命中'; tone = 'bad'; lines.push('落在距车体 ' + nd + ' m 处 — 动能弹钻进地面，没有造成毁伤'); }
   }
   else if (out.outcome === 'outer') {
@@ -884,6 +1132,22 @@ function simulateShot(P) {
     if (killNow) { headline = '击毁'; tone = 'kill'; }
     else if (any) { headline = '击穿 · 有毁伤'; tone = 'pen'; }
     else { headline = '击穿 · 无毁伤'; tone = 'pen'; lines.push('炮弹击穿装甲但未命中关键模块'); }
+  }
+  if (sh.type === 'fire') {                       // the Molotov: what burns where
+    const engFire = !!(fin.engine.fire && !S0.engine.fire);
+    headline = engFire ? '发动机舱起火' : out.near ? '燃烧瓶落地' : '车外起火'; tone = engFire ? 'pen' : 'bad'; lines.length = 0;
+    lines.push(out.near ? '燃烧瓶在距车体 ' + out.near.dist.toFixed(1) + ' m 的地上碎开燃烧，没有碰到车辆' : '燃烧瓶在 ' + (out.firstHit ? out.firstHit.plate.cn : '车体') + ' 上碎开，汽油烧了几十秒 — 车体密闭，火烧不进车内' + (engFire ? '；但汽油顺着散热格栅流进发动机舱，发动机起火' : ''));
+  }
+  if (out.scab) lines.push('碎甲弹没有打穿装甲，但 ' + out.scab.cn + ' 的内壁崩下约 ' + out.scab.m.toFixed(1) + ' kg 钢片打进车内');
+  if (pigS && !out.near && (pigS.stop || pigS.enter)) {
+    const E = 0.5 * sh.mass * rg.v * rg.v, J = pigLoad ? pigLoad.J0.length() : 0;
+    lines.push('300 kg 的猪以 ' + Math.round(rg.v) + ' m/s 撞上来：动能 ' + Math.round(E / 1e6) + ' MJ (约 ' + Math.round(E / 4.184e6) + ' kg TNT)，留给车辆约 ' + (J / 1e5).toFixed(1) + '×10⁵ N·s 的冲量');
+    if (pigS.stop) lines.push('在 ' + pigS.stop.S.cn + ' 上溅成一片血雾 — 法向速度 ' + Math.round(pigS.stop.vn) + ' m/s 冲不穿，砸出深约 ' + Math.round(pigS.stop.dc * 100) + ' cm 的浅坑' + (pigS.stop.xMax > 0.006 ? '，装甲被整块压进约 ' + Math.round(pigS.stop.xMax * 1000) + ' mm' : ''));
+    if (pigS.enter) lines.push('冲塞穿透 ' + pigS.enter.S.cn + ' — 约 ' + Math.round(pigS.enter.mPlug) + ' kg 的钢塞和猪一起冲进车内' + (pigS.exit ? '，又从另一侧冲了出去' : ''));
+    if (pigS.steam) lines.push(pigS.steam.where + '里约 ' + Math.round(pigS.steam.E / 1e6) + ' MJ 的碎肉和过热蒸汽炸开');
+    if (pigS.era.size) lines.push('压爆 ' + pigS.era.size + ' 块反应装甲');
+    if (pigS.barrel) lines.push('炮管被砸弯，火炮报废');
+    if (turretBlow && turretBlow.pig) lines.push('炮塔被撞离座圈，以约 ' + Math.round(turretBlow.v0) + ' m/s 飞出 ' + Math.round(Math.hypot(turretBlow.vLat.x, turretBlow.vLat.z) * turretBlow.tl) + ' m');
   }
   if (wasDestroyed) lines.push('车辆此前已被击毁 — 这一发打在残骸上');
   if (thrown) lines.push(thrown.text + (pits.length ? '，地上炸出直径约 ' + Math.round(pits[0].R * 2) + ' m 的弹坑' : ''));
@@ -922,6 +1186,7 @@ function simulateShot(P) {
   // first contact of the shell: the first armour plate hit, or - when the round dies on a reactive tile before reaching any plate (HE) - that tile
   const impactPoint = out.firstHit ? out.firstHit.point.clone() : out.near ? out.near.p.clone() : P.o.clone().addScaledVector(P.d, first ? first.t0 : 30);
   let D0 = first ? clamp(first.t0, 10, 26) : out.near ? clamp(out.near.t, 10, 26) : 20;
+  if (mine) { D0 = 0.001; impactPoint.y += 0.12; }                       // a mine lies there all along (its top 12 cm above the ground)
   if (P.d.y < -0.3 && APP.venue !== 'range') D0 = Math.max(6, Math.min(D0, (15.5 - impactPoint.y) / -P.d.y));     // coming down from above: start under the hangar roof (50_garage.js, 18 m)
   const rep = {
     seed: P.seed, shell: sh, range: P.range, rg, o: P.o.clone(), d: P.d.clone(), out, outcome: out.outcome,
@@ -933,11 +1198,19 @@ function simulateShot(P) {
     throw: thrown, pits,                                                                                       // the whole vehicle thrown / the craters dug (62_cumulative.js)
     ammoLoad: APP.ammoLoad || 'full', rounds: Object.fromEntries(TANK.modules.filter(m => m.type === 'ammo').map(m => [m.id, m.rounds])),      // the load this shot was simulated with (replays of older shots show it)
     bodyKind: sh.type === 'heat' ? 'warhead' : sh.type === 'apfsds' ? 'rod' : sh.type === 'apds' ? 'core' : 'shell',
+    // the pig: no X-ray (what matters is outside: the splash, the turret, the vehicle thrown); its body is hidden once it is inside the vehicle (a slurry and a plug by then)
+    pig: pigS ? { stop: !!pigS.stop, pen: !!pigS.enter, steam: pigS.steam ? { T: TofTau(pigS.steam.tau), pos: pigS.steam.pos.clone(), bay: pigS.steam.bay, E: pigS.steam.E } : null, J: pigLoad ? pigLoad.J0.length() : 0,
+      hideT: pigS.first ? TofTau(pigS.first.tau) + 0.03 : null, era: pigS.era.size, turret: !!(turretBlow && turretBlow.pig) } : null,
+    mega: pigS || sh.type === 'fire' || mine ? true : undefined,      // (no X-ray for the pig, a Molotov, a mine: what matters is outside)
+    extFire: L.extFire ? { T: TofTau(L.extFire.tau), pos: L.extFire.pos.clone(), n: L.extFire.n.clone(), part: L.extFire.part } : null,
     fin
   };
   // what breaks on the outside (75_breakage.js): adds events, result lines, debris time.  A vented bustle cook-off adds its gas under each blow-off panel.
   const ventBlasts = vents.filter(v => !v.late).flatMap(v => v.panels.map(p => ({ T: v.T, pos: p.clone().addScaledVector(v.up, -0.16), W: 1.0, ext: true, vent: true })));     // (a jet going up: little side effect)
-  brPlanShot(rep, L.blast.map(b => ({ T: TofTau(b.tau), pos: b.pos, W: b.W, ext: b.ext })).concat(ventBlasts));
+  // the pig's splash sheet sweeps the fittings round where it struck (as surface bursts), its steam blows out of the crew compartment / engine bay
+  const pigBlasts = (pigS ? pigS.splash.map(b => ({ T: TofTau(b.tau), pos: b.pos, W: b.W, ext: true })).concat(pigS.steam ? [{ T: TofTau(pigS.steam.tau), pos: pigS.steam.pos, W: pigS.steam.W, ext: false }] : []) : [])
+    .concat(L.extFire && L.extFire.part !== 'ground' ? [{ T: TofTau(L.extFire.tau) + 0.6, pos: L.extFire.pos, W: 0.05, ext: true, burn: true }] : []);      // (the Molotov's flames hole and char the rubber, canvas and netting right round them)
+  brPlanShot(rep, L.blast.filter(b => !b.pig).map(b => ({ T: TofTau(b.tau), pos: b.pos, W: b.W, ext: b.ext })).concat(ventBlasts, pigBlasts));
   rep.vents = vents.map(v => ({ T: v.T, id: v.mod.id, pos: v.pos.clone() }));
   if (rep.near && rep.result.headline === '近失弹 · 无毁伤' && rep.brk && rep.brk.stages.length) { rep.result.headline = '近失弹 · 有毁伤'; rep.result.tone = 'pen'; }    // what the blast and the splinters did to the fittings and the tracks counts
   return rep;

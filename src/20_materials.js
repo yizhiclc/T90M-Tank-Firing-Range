@@ -13,7 +13,7 @@
 const U = {
   xray: { value: 0 }, time: { value: 0 }, xrScan: { value: new Vector2(1e4, 0) }, xrC: { value: new Vector3() },     // impact wave through the X-ray hologram (71_scifi_fx.js): xrScan = (radius m, strength), xrC = its centre, the first impact, in VIEW space
   ovMode: { value: 0 }, ovPen: { value: 150 }, ovCal: { value: 88 }, ovNorm: { value: 5 },
-  ovR0: { value: 55 }, ovR1: { value: 72 }, ovType: { value: 0 }, ovDive: { value: 0 },
+  ovR0: { value: 55 }, ovR1: { value: 72 }, ovType: { value: 0 }, ovDive: { value: 0 }, pigCap: { value: new Array(27).fill(0) },     // pigCap: 60_ballistics.js PIG_CAP (mm per 100 m/s of normal speed)
   zim: { value: 0 }, wear: { value: 1 }, dirt: { value: 1 }, bump: { value: 1 },
   burn: { value: 0 },                                     // 0..1 scorched paint (soot / char) on the whole vehicle; raised by 73_aftermath.js while it burns
   dgHeat: { value: 0 },                                   // 0..1 glow of the torn steel inside fresh shot holes (aFace 6, 74_damage_geo.js)
@@ -154,6 +154,8 @@ vEdgeA = aEdgeA; vEdgeB = aEdgeB; vFace = aFace; vArmor = aArmor;
 const PAINT_FS_PARS = `
 uniform sampler2D uNoise; uniform sampler2D uGrit; uniform float uTime, uZim, uWear, uDirt, uBump, uBurn, uDgHeat;
 uniform float uOvMode, uOvPen, uOvCal, uOvNorm, uOvR0, uOvR1, uOvType, uOvDive;
+uniform float uPigCap[27];
+float pigCapG(float vn){ float f = clamp(vn, 0.0, 2599.9) / 100.0; int i = int(f); return mix(uPigCap[i], uPigCap[i + 1], f - float(i)); }
 uniform vec3 uDust; uniform float uPRough, uSnow, uMtQ; uniform vec4 uMtP;
 varying vec4 vEdgeA; varying vec4 vEdgeB; varying float vFace; varying float vArmor;
 varying vec3 vOP; varying vec3 vONrm; varying vec3 vWP; varying vec3 vWN;
@@ -341,6 +343,12 @@ if (uOvMode > 0.5 && vArmor > 0.5 && isPlate > 0.5) {
     if (om > 1.0) thE *= max(0.35, 1.0 - 0.18 * (om - 1.0));
     req_ = vArmor / max(cos(radians(thE)), 0.12);
     rico_ = sstep(uOvR0, uOvR1, th_) * (om > 3.0 ? 0.0 : (om > 2.0 ? 0.5 : 1.0));
+  } else if (uOvType > 6.5) {                       // a Molotov: nothing it can get through
+    req_ = 1e5;
+  } else if (uOvType > 5.5) {                       // HESH: scabs homogeneous steel up to its limit, less on a slope (composite and spaced armour defeat it - not known here)
+    req_ = vArmor * (1.0 + 0.45 * (1.0 - cs_));
+  } else if (uOvType > 4.5) {                       // the pig (60_ballistics.js pigCap / pigSlopeK): a plug of the normal thickness, loaded by the normal part of its speed only
+    req_ = vArmor * uOvPen / max(pigCapG(2000.0 * cs_), 4.0);
   } else if (uOvType > 3.5) {                       // blunt (the iron lump): a plug along the line of sight, glances off slopes
     req_ = vArmor / max(cos(radians(min(th_, 78.0))), 0.2);
     rico_ = sstep(uOvR0, uOvR1, th_);
@@ -370,7 +378,7 @@ if (uOvMode > 0.5 && vArmor > 0.5 && isPlate > 0.5) {
 function patchPaint(shader, mat) {
   Object.assign(shader.uniforms, {
     uNoise: U.noise, uGrit: U.mtGrit, uTime: U.time, uZim: U.zim, uWear: U.wear, uDirt: U.dirt, uBump: U.bump, uBurn: U.burn, uDgHeat: U.dgHeat, uBore: U.bore, uBoreN: U.boreN,
-    uOvMode: U.ovMode, uOvPen: U.ovPen, uOvCal: U.ovCal, uOvNorm: U.ovNorm, uOvR0: U.ovR0, uOvR1: U.ovR1, uOvType: U.ovType, uOvDive: U.ovDive,
+    uOvMode: U.ovMode, uOvPen: U.ovPen, uOvCal: U.ovCal, uOvNorm: U.ovNorm, uOvR0: U.ovR0, uOvR1: U.ovR1, uOvType: U.ovType, uOvDive: U.ovDive, uPigCap: U.pigCap,
     uDust: U.mtDust, uPRough: U.mtRough, uSnow: U.mtSnow, uMtQ: U.mtQ, uMtP: { value: mat.userData.mtP }
   });
   shader.vertexShader = shader.vertexShader

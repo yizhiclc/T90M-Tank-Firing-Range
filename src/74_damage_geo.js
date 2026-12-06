@@ -106,7 +106,7 @@ function dgRadii(type, bore, core, thin) {
   const dia = dmHoleDia(type, bore, core), he = type === 'he';
   const kThin = !thin ? 1 : type === 'ap' ? 1.1 : type === 'heat' || he ? 1.7 : 1.15;
   const rin = dia / 2 * kThin * 1.14, rex = dia / 2 * dmExitK(type, core) * (thin ? 1.15 : 1);
-  return { rin: clamp(rin, 0.006, he ? 0.10 : 0.24), rex: clamp(rex, 0.01, he ? 0.15 : 0.3) };
+  return { rin: clamp(rin, 0.006, he ? 0.10 : 0.32), rex: clamp(rex, 0.01, he ? 0.15 : 0.36) };      // (0.32: the pig's plug, Ø0.56 m)
 }
 /** the radius of a shot bore at angle th about its axis: base * (1 + h2 cos(2 th + p2) + h3 cos(3 th + p3) + h5 cos(5 th + p5)) - the SAME function runs in the shader (BORE_GLSL),
  *  so the cut through a neighbouring plate and the rim of the real hole in the plate that was hit are one outline.  th is measured from perpBasis(d)[0] towards perpBasis(d)[1]. */
@@ -189,7 +189,8 @@ function dgPlanShot(rep) {
       if (d.rHole) { P.rin = Math.max(P.rin, d.rHole); P.rex = Math.max(P.rex, d.rHole * 1.1); P.blastHole = true; }      // torn by a blast: as large as it tore (61 breachRadius)
     } else {
       const r = dgRadii(ty, bore, core, false), frac = clamp(d.Pw / Math.max(d.req, 1), 0, 1);
-      switch (ty) {
+      if (d.crater) { P.rc = d.crater.rc; P.depth = d.crater.depth; P.lip = 0.07; P.pit = 0.05; P.pig = true; }       // the pig's wide, shallow splash dish (61 pigStop: Cour-Palais depth)
+      else switch (ty) {
         case 'apfsds': case 'apds': P.rc = r.rin * 2.0; P.depth = clamp(P.rc * (0.45 + 0.7 * frac), 0.01, 0.06); P.lip = 0.16; P.pit = 0.5; break;      // a defeated rod: a crater ~3 rod diameters wide
         case 'heat': P.rc = r.rin * 2.2; P.depth = clamp(P.rc * (0.2 + 0.3 * frac), 0.008, 0.035); P.lip = 0.12; P.pit = 0.25; break;
         case 'he': P.rc = clamp(dmHoleDia('he', bore) * 0.62, 0.05, 0.1); P.depth = P.rc * 0.14; P.lip = 0.1; P.pit = 0; break;
@@ -299,7 +300,7 @@ function dgFit(ent, P) {
     return true;
   }
   const cosIn = Math.max(0.0001, -P.d.dot(P.nIn));
-  if (cosIn < 0.2 && P.kind !== 'gouge') return why('graze');
+  if (cosIn < (P.pig ? 0.07 : 0.2) && P.kind !== 'gouge') return why('graze');      // (the pig's dish: a splash smeared along a steep slope still dents it)
   if (P.kind === 'gouge') {                                // a long narrow cut: the rectangle (half length ga, half width gb) must lie on the face; it is shortened when needed
     const a = (P.gx1 - P.gx0) / 2 * 1.08 + 0.03, b = Math.max(0.06, P.gw * 3.2), xc = (P.gx0 + P.gx1) / 2;
     P.gC = P.c.clone().addScaledVector(P.dirT, xc);
@@ -309,7 +310,7 @@ function dgFit(ent, P) {
     if (dgCoplanar(P, P.planeIn, P.gC, P.dirT, P.ga * 1.1, P.gb * 1.1).length) return why('neighbour');
     return true;
   }
-  let r0 = (P.kind === 'stop' ? P.rc : P.rin) * 1.3; const kIn = clamp(1 / cosIn, 1, 2.6);
+  let r0 = (P.kind === 'stop' ? P.rc : P.rin) * 1.3; const kIn = clamp(1 / cosIn, 1, P.pig ? 1.35 : 2.6);      // (the pig's splash dish stays nearly round on a slope: it is the footprint of a 0.56 m body, not a drilled crater)
   P.kIn = kIn;
   let t = dgFitRing(FI, P.c, P.nIn, P.d, r0 * kIn, r0, 0.004);
   if (t < 1.25) {                                          // close to an edge: slide the hole inwards a little (the marks follow it)
@@ -320,8 +321,8 @@ function dgFit(ent, P) {
       t = dgFitRing(FI, P.c, P.nIn, P.d, r0 * kIn, r0, 0.004);
     }
   }
-  if (t < 1.05 && P.kind === 'stop' && t > 0.4) {            // close to an edge: a smaller crater (down to ~45 %) instead of none
-    const f = clamp(t / 1.12, 0.45, 1); P.rc *= f; P.depth *= Math.sqrt(f); r0 = P.rc * 1.3;
+  if (t < 1.05 && P.kind === 'stop' && t > (P.pig ? 0.25 : 0.4)) {      // close to an edge: a smaller crater (down to ~45 %, the pig's wide dish ~30 %) instead of none
+    const f = clamp(t / 1.12, P.pig ? 0.3 : 0.45, 1); P.rc *= f; P.depth *= Math.sqrt(f); r0 = P.rc * 1.3;
     t = dgFitRing(FI, P.c, P.nIn, P.d, r0 * kIn, r0, 0.004);
   }
   if (t < 1.05) return why(P.kind === 'stop' ? 'edgeStop' : 'edgeIn');

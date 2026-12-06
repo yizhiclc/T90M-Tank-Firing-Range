@@ -228,6 +228,28 @@ void main(){
       col=mix(col,vec3(.012),ring*.85); col=mix(col,vec3(.26,.255,.24),top); metal=mix(metal,.85,top); rough=mix(rough,.42,top); h+=.02*top; al=max(al,max(ring*.8,top)); em+=top*.6; }
     em=em*.5+ins*.05*n2.g+bead*.4*dmS(.5,.7,n2.g+n1.g*.4);
     al*=dmS(1.,.86,max(abs(p.x),abs(p.y)))*dmS(1.12,.9,r);
+  } else if(uMode>3.5){                           // ---------- what the pig left: a cooked crust at the crater rim, the radial smears of the sheet, droplets; +x = downstream
+    float sl=uP0.y;                                // 0 square on .. 1 grazing: the sheet ran mostly downstream
+    vec2 q=p; float xs=q.x-sl*.2; q.x=xs/(1.+.6*sl*step(0.,xs)+.0001)-sl*.05; q.y/=(1.-.3*sl);
+    float rr=length(q); vec2 dq=q/max(rr,1e-4); float ang=atan(dq.y,dq.x);
+    float wob=(n1.r-.5)*.28+(n2.g-.5)*.12;
+    float ry1=textureLod(uNoise,vec2(ang*.15915+uSeed.x,.37+uSeed.y),0.).g, ry2=textureLod(uNoise,vec2(ang*.47746+uSeed.z,.71),0.).g;   // (whole turns of the noise: no seam at +-pi)
+    float rays=ry1*.55+ry2*.45, reach=mix(.40,1.0,pow(rays,1.7));                  // how far each ray of the sheet carried
+    float rayL=dmS(.56,.84,textureLod(uNoise,vec2(ang*2.38732+uSeed.w,.13),0.).g);
+    float streak=dmS(reach+.03,reach-.14,rr+wob*.35)*dmS(.05,.15,rr)*(.55+.45*rayL);
+    float body=dmS(.60,.28,rr+wob);                                                 // the thick smear round the impact
+    float crust=dmS(.30,.15,rr+wob*.6)*dmS(.035,.11,rr);                            // cooked by the shock at the crater rim
+    float drops=dmSpots(q,14.,.32,.55*dmS(.32,.58,rr)*dmS(1.05,.82,rr),dq,2.6,rn);
+    float drops2=dmSpots(q*1.9+.3,22.,.26,.42*dmS(.48,.74,rr)*dmS(1.,.86,rr),dq,3.4,rn);
+    float wet=max(max(body,streak*.8),max(drops,drops2));
+    al=clamp(max(wet,crust)*1.05,0.,1.)*dmS(1.,.9,max(abs(p.x),abs(p.y)))*dmS(.02,.07,rr);
+    vec3 blood=mix(vec3(.042,.004,.003),vec3(.072,.008,.006),n2.g);                // dark: blood on steel, half dried (the hangar lights make it read red enough)
+    blood=mix(blood,vec3(.095,.024,.02),rayL*streak*(1.-body)*.7);                    // thin film along the rays: lighter
+    vec3 crustC=mix(vec3(.032,.015,.009),vec3(.052,.028,.016),n3.g);
+    float fat=dmS(.63,.71,n3.g*.5+n2.r*.5)*body;                                    // flecks of fat and tissue
+    col=mix(blood,crustC,crust); col=mix(col,vec3(.16,.095,.075),fat*.4);
+    rough=mix(mix(.42,.6,n2.g),.78,crust); metal=0.;
+    h=.004*max(max(drops,drops2),body*.6)+.006*fat+.003*crust*(n3.g-.5); em=0.;
   } else {                                        // ---------- ricochet gouge along +x
     float x0=-.76, x1=.70; float u=clamp((p.x-x0)/(x1-x0),0.,1.);
     float wob=(dmN(vec2(p.x*.1,.7),0.).r-.5)*.07*u;
@@ -443,7 +465,7 @@ function dmLookA(look, variant, obl, real) {
   }
   return { U, nStr, info: { R0: U.uHole[0] || U.uBowl[0], hole: U.uHole[0] > 0, harm: U.uHarm.map(h => h.slice()), lipK: U.uBowl[0] > 0 ? .6 : 1 } };
 }
-function dmLookB(look, variant) {
+function dmLookB(look, variant, obl) {
   const g = new RNG(4421 + variant * 6151 + look.charCodeAt(0) * 29 + look.length * 7);
   const R = (a, b) => g.range(a, b);
   const U = { uSeed: [g.next(), g.next(), g.next(), g.next()], uMode: 0, uP0: [1, 1, 1, 1], uP1: [1, 1, 0, 0], uStub: [] };
@@ -458,15 +480,16 @@ function dmLookB(look, variant) {
     for (let i = 0; i < n; i++) { const c = cand[i]; const s = [c[0] * b + R(-.02, .02), c[1] * b + R(-.02, .02), R(.026, .036), 0]; U.uStub.push(s); info.stubs.push(s); }
     info.b = b; nStr = 1.5;
   } else if (look === 'gouge') { U.uMode = 3; U.uP0 = [R(.075, .095), R(.05, .07), R(.016, .022), R(.55, .8)]; U.uP1 = [R(.3, .42), 1, 0, 0]; nStr = 1.7; info.w = U.uP0[0]; }
+  else if (look === 'splat') { U.uMode = 4; U.uP0 = [1, obl ? .75 : 0, 0, 0]; nStr = 1.4; }                // the pig's splash (obl: it slid along a slope)
   return { U, nStr, info };
 }
 function dmSet(look, variant, obl, real) {
-  const fam = (look === 'scorch' || look === 'under' || look === 'soot' || look === 'era' || look === 'gouge') ? 'B' : 'A';
+  const fam = (look === 'scorch' || look === 'under' || look === 'soot' || look === 'era' || look === 'gouge' || look === 'splat') ? 'B' : 'A';
   if (fam === 'B') real = false;
   const key = look + ':' + variant + (obl ? 'o' : '') + (real ? 'r' : '');
   let s = DM.sets.get(key);
   if (!s) {
-    const L = fam === 'A' ? dmLookA(look, variant, obl, real) : dmLookB(look, variant);
+    const L = fam === 'A' ? dmLookA(look, variant, obl, real) : dmLookB(look, variant, obl);
     s = dmBakeSet(fam, L.U, L.nStr); s.info = L.info; s.key = key;
     DM.sets.set(key, s);
   }
@@ -588,7 +611,7 @@ function dmHoleDia(shell, cal, core) {
     case 'apds': return clamp(cal * .00075, .04, .11);
     case 'heat': return clamp(cal * .00042, .034, .062);
     case 'he': return clamp(cal * .0011, .09, .17);
-    default: return clamp((core || cal) * .0009, .045, .45);
+    default: return clamp((core || cal) * .0009, .045, .56);         // (up to the pig's Ø0.56 m plug)
   }
 }
 /** exit hole / painted entrance hole of a perforation (thick plate): the rod's rear-face breakout 1.45 x its entrance, full-calibre AP's petals 1.3 x, the blunt lump's sheared-out plug
@@ -781,6 +804,9 @@ function makeDamageMark(spec) {
   } else if (kind === 'soot') {
     const set = dmSet('soot', variant);
     layer(set, size * 1.16, size * .8, 1, { x: size * .40, flipY: rng.chance(.5), heat: 0, env: .7 });
+  } else if (kind === 'splat') {                         // what the pig left (61 pigStop): over the crater and the plates round it, +x = downstream (dir)
+    const obl = inc > 50, set = dmSet('splat', variant, obl);
+    layer(set, size * (obl ? 1.3 : 1.0), size, 4, { rot: hadDir ? 0 : rng.range(0, TAU), flipY: rng.chance(.5), heat: 0, env: .6, nScale: 1.1 });
   } else if (kind === 'eraScar') {
     const set = dmSet('era', variant), b = set.info.b;
     let bw = (spec.brick && spec.brick[0]) || .25, bh = (spec.brick && spec.brick[1]) || .15;
@@ -827,7 +853,7 @@ function dmWarm(sync) {
     ['under', 2], ['under', 3], ['enRod', 2], ['enRod', 3], ['exRod', 2], ['exRod', 3], ['deRod', 2], ['deRod', 3], ['gouge', 1], ['scorch', 1], ['enThin', 1], ['enHeat', 1],
     // the textures of marks that sit on real holes (3rd entry = real: relief left to the geometry)
     ['enRod', 0, 1], ['exRod', 0, 1], ['deRod', 0, 1], ['enThin', 0, 1], ['enHeat', 0, 1], ['exHeat', 0, 1], ['enAp', 0, 1], ['exAp', 0, 1], ['deAp', 0, 1], ['deHeat', 0, 1], ['enHe', 0, 1],
-    ['enRod', 1, 1], ['exRod', 1, 1], ['deRod', 1, 1], ['enRod', 2, 1], ['enRod', 3, 1]];
+    ['enRod', 1, 1], ['exRod', 1, 1], ['deRod', 1, 1], ['enRod', 2, 1], ['enRod', 3, 1], ['splat', 0], ['splat', 1]];
   const markMats = () => {               // compile the MeshStandardMaterial variants used by the marks against the real scene (lights / env / shadows)
     try {
       if (typeof APP === 'undefined' || !APP.scene || !r.compileAsync) return;

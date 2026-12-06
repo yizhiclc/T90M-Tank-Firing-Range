@@ -11,12 +11,12 @@
    * afEnterView(): when the replay has finished (or on request) X-ray eases off and the camera glides to a free viewpoint on the damage.
    ============================================================================ */
 const AF_MAX_MARKS = 72;
-const AF_KIND = { hole: 'entry', exit: 'exit', dent: 'dent', gouge: 'gouge', scorch: 'scorch' };      // simulator decal kind -> mark kind ('bulge' = inner face, never drawn)
-const AF_BORE = { apcbc: 100, apds: 105, apfsds120: 120, apfsds125: 125, heat: 120, tandem: 152, he: 125, ac30: 30, javelin: 127, rpg7: 105, grad: 122, fab250: 325, iron: 380 };   // body diameter (mm) per round id; SHELLS[].cal is the penetrator for the sub-calibre rounds
+const AF_KIND = { hole: 'entry', exit: 'exit', dent: 'dent', gouge: 'gouge', scorch: 'scorch', splat: 'splat' };      // simulator decal kind -> mark kind ('bulge' = inner face, never drawn; splat: what the pig left on the armour)
+const AF_BORE = { apcbc: 100, apds: 105, apfsds120: 120, apfsds125: 125, heat: 120, tandem: 152, he: 125, ac30: 30, javelin: 127, rpg7: 105, grad: 122, fab250: 325, iron: 380, pig: 560 };   // body diameter (mm) per round id; SHELLS[].cal is the penetrator for the sub-calibre rounds
 /** the kind of round the marks / real holes are drawn for: the iron lump makes the jagged full-bore holes and dents of a blunt AP shot */
 function shLook(sh) { return sh.look || sh.type; }
 /** diameter (mm) of the body that actually goes through the plate, when it is not the round's calibre: the rod / core of the sub-calibre rounds, the contact diameter of the blunt lump */
-function afCore(sh) { return sh.type === 'apfsds' || sh.type === 'apds' ? sh.cal : sh.type === 'blunt' ? sh.blunt.D * 1000 : 0; }
+function afCore(sh) { return sh.type === 'apfsds' || sh.type === 'apds' || sh.type === 'pig' ? sh.cal : sh.type === 'blunt' ? sh.blunt.D * 1000 : 0; }      // (the pig punches out a disc of its own diameter)
 const AFTER = { active: false, rep: null, clock: 0, emitters: [], marks: [], fx: null, rng: new RNG(20261202), wind: new Vector3(0.30, 0, 0.10), lightI: 0, burn: 0, cardT: 0 };
 const _afP = new Vector3(), _afN = new Vector3(), _afA = new Vector3(), _afC = new Vector3(), _afV = new Vector3();
 
@@ -130,7 +130,7 @@ function afBuildMarks(rep) {
       around = dgDrapeVisual(d.part, L.p, L.n, size * 0.74); if (around) { drape = around.tris; onFit = true; }      // everything around it, or sank under the drawn surface and vanished
     }
     // real: no fake 3-D lip / petals - on a fitting the hole is cut for real (bore) or shown by the wreck, and the small flat petal meshes stuck out of curved shapes (smoke-grenade tubes)
-    const m = afNewMark(rep, d.part, { kind, pos: L.p, normal: L.n, dir: L.dir, size, seed: seed(), shell: shLook(sh), caliber: bore, core, inc: d.inc || 0, plate: d.plate || null, brick: null, surf, drape, real: !!(drape && (dd || onFit)) }, d.T, true, dd && !around ? dd : null);
+    const m = afNewMark(rep, d.part, { kind, pos: L.p, normal: L.n, dir: L.dir, size, seed: seed(), shell: shLook(sh), caliber: bore, core, inc: d.inc || 0, plate: d.plate || null, brick: null, surf, drape, real: !!(drape && (dd || onFit)) }, d.T, sh.type !== 'pig', dd && !around ? dd : null);      // (the pig leaves no hot steel: its marks do not glow)
     if (m && around) m.around = { ids: around.ids, c: L.p.clone(), n: L.n.clone(), r: size * 0.74, vis: !S.mesh };
     if (m && L.att) m.att = L.att;
   }
@@ -238,8 +238,15 @@ function afPlan(rep) {
     if (!pen && !scorch) continue;
     const part = afPart(d.part), L = afToLocal(part, d.pos, d.normal, null);
     const near = burning.some(m => m.center.distanceTo(d.pos) < 1.4);
-    E.push({ part: d.part, lp: L.p.clone().addScaledVector(L.n, 0.03), ln: L.n, flame: pen && near, smoke: true, power: pen ? (near ? 0.4 : 0.2) : 0.12, t0: 0, dur: pen && near ? 0 : (pen ? 16 : 8), size: pen ? (near ? 0.25 : 0.3) : 0.3, radius: 0.03, tag: 'hole' });
+    E.push({ part: d.part, lp: L.p.clone().addScaledVector(L.n, 0.03), ln: L.n, flame: pen && near, smoke: true, steam: !near && !!(rep.pig && rep.pig.steam), power: pen ? (near ? 0.4 : 0.2) : 0.12, t0: 0, dur: pen && near ? 0 : (pen ? 16 : 8), size: pen ? (near ? 0.25 : 0.3) : 0.3, radius: 0.03, tag: 'hole' });
     nHole++;
+  }
+  if (rep.extFire && rep.extFire.part !== 'ground') {                     // a Molotov's petrol burns on where it splashed for half a minute
+    const xf = rep.extFire, Lx = afToLocal(afPart(xf.part), xf.pos, xf.n, null);
+    E.push({ part: xf.part, lp: Lx.p.clone(), ln: Lx.n.clone(), flame: true, smoke: true, power: 0.7, t0: 0, dur: 32, size: 0.8, radius: 0.3, tag: 'molotov' });
+  }
+  if (rep.pig && rep.pig.steam) for (const k of rep.pig.steam.bay ? ['engA', 'engB'] : rep.turretBlow ? ['ring'] : ['hatchG', 'hatchC']) {      // the pig's steam still pours out of the openings for a while
+    const v = VENT[k]; E.push({ part: v.part, lp: v.lp.clone(), ln: UP.clone(), flame: false, smoke: true, steam: true, power: 0.55, t0: 0, dur: 12, size: v.size, radius: v.radius, tag: 'steam' });
   }
   for (const x of (rep.era || []).slice(0, 4)) {
     const sl = TANK.solidById[x.id]; if (!sl || !sl.eraM) continue;
@@ -348,7 +355,8 @@ function afEmitSmoke(e, pw, n, wp, wn, thin) {
     _afA.copy(wp).addScaledVector(wn, 0.08).addScaledVector(u, Math.cos(a) * r).addScaledVector(w, Math.sin(a) * r);
     _afV.copy(wn).multiplyScalar(rng.range(0.1, 0.5)); _afV.y += rng.range(1.0, 1.9) * (thin ? 0.7 : 1); _afV.x += (rng.next() - 0.5) * 0.7 + AFTER.wind.x; _afV.z += (rng.next() - 0.5) * 0.7 + AFTER.wind.z;
     const a0 = thin ? 0.22 : clamp(0.34 + 0.22 * pw, 0.34, 0.66);
-    S.put({ pos: _afA, vel: _afV, T: T0, life: rng.range(4.5, 7.5) * (thin ? 0.55 : 1), size: [e.size * 0.28, e.size * rng.range(1.1, 1.7) * (thin ? 0.6 : 1)], drag: 0.3, grav: -0.15, rot: rng.range(0, TAU), spin: rng.range(-0.4, 0.4), c0: [0.21, 0.16, 0.12, a0], c1: [0.15, 0.15, 0.15, 0.0], seed: rng.next() });
+    S.put({ pos: _afA, vel: _afV, T: T0, life: rng.range(4.5, 7.5) * (thin ? 0.55 : 1), size: [e.size * 0.28, e.size * rng.range(1.1, 1.7) * (thin ? 0.6 : 1)], drag: 0.3, grav: -0.15, rot: rng.range(0, TAU), spin: rng.range(-0.4, 0.4),
+      c0: e.steam ? [0.80, 0.78, 0.76, a0 * 0.7] : [0.21, 0.16, 0.12, a0], c1: e.steam ? [0.86, 0.86, 0.86, 0.0] : [0.15, 0.15, 0.15, 0.0], seed: rng.next() });      // (steam: what is left of the pig's steam inside, white)
   }
 }
 function afUpdate(dt) {

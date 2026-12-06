@@ -190,6 +190,95 @@ function buildParticles(rep) {
         for (let i = 0; i < 70; i++) S.add({ pos: base.clone().add(V((rng.next() - .5) * k, rng.range(0.6, 2.6) * k, (rng.next() - .5) * k)), vel: V((rng.next() - .5) * 2.5, rng.range(4, 11), (rng.next() - .5) * 2.5), T: T0 + rng.range(0.3, 1.3), life: rng.range(5.5, 9.5), size: [0.6 * k, rng.range(1.6, 2.4) * k], drag: 0.55, grav: -0.25, rot: rng.range(0, TAU), spin: rng.range(-0.3, 0.3), c0: [0.13, 0.12, 0.11, 0.62], c1: [0.1, 0.1, 0.1, 0.0], seed: rng.next() });   // the mushroom
         break;
       }
+      case 'pigSplash': {                       // the pig on armour (61 pigStop) / backsplash at a hole it punched (pen) / into the ground: a flash of shock-heated air, the sheet of
+        // blood and tissue running out along the plate at ~1.5-2 km/s while the column arrives (0.6 ms = ~0.25 s here), a red mist that thins to a pink haze and hangs,
+        // droplets and scraps that fall and bounce, steam where it was shock-heated; soil and clods for a ground hit
+        const n = f.normal || V(0, 1, 0), sc = f.scale || 1, sl = f.slide || 0, [bu, bw] = perpBasis(n), tg = (f.tang || bu).clone();
+        const pen = !!f.pen, gnd = !!f.ground, k = pen ? 0.6 : 1, dur = 0.24;
+        A.add({ pos: p.clone().addScaledVector(n, 0.3), T: T0, life: 0.09, size: [2.4 * sc, 0.7 * sc], c0: [3.0, 2.8, 2.6, 1], c1: [1.2, 0.5, 0.45, 0] });          // the air trapped in front of the pig, shocked to ~2000 K
+        A.add({ pos: p.clone().addScaledVector(n, 0.12), T: T0, life: 0.045, size: [1.1 * sc, 1.8 * sc], c0: [3.4, 3.2, 3.0, 1], c1: [1.8, 1.1, 0.9, 0] });
+        const radial = () => { const a = rng.range(0, TAU); return bu.clone().multiplyScalar(Math.cos(a)).addScaledVector(bw, Math.sin(a)); };
+        const sheet = (lo, hi, lift) => {      // a velocity in the sheet: radial along the plate, a little off it, carried downstream by the sliding part of the speed
+          const r = radial(), down = Math.max(0, r.dot(tg)), s = (lo + (hi - lo) * Math.pow(rng.next(), 0.6)) * (1 + 1.4 * sl * down) * (0.6 + 0.4 * sc);
+          return r.multiplyScalar(s).addScaledVector(n, s * (gnd ? rng.range(0.3, 1.0) : pen ? rng.range(0.25, 0.8) : rng.range(lift[0], lift[1]))).addScaledVector(tg, s * sl * 0.6);
+        };
+        const at = (rad) => { const r = radial().multiplyScalar(rad * Math.sqrt(rng.next())); return p.clone().add(r).addScaledVector(n, 0.04); };
+        for (let i = 0; i < Math.round(520 * sc * k); i++) {        // the sheet's mist: dense red close to the plate, thinning to pink as it spreads and mixes with steam
+          const t = T0 + dur * Math.pow(rng.next(), 1.6);
+          S.add({ pos: at(0.3 * sc), vel: sheet(2.5, 10, [0.03, 0.25]), T: t, life: rng.range(1.4, 3.0), size: [rng.range(0.18, 0.32) * sc, rng.range(0.6, 1.2) * sc], drag: 2.6, grav: 0.25, rot: rng.range(0, TAU), spin: rng.range(-0.8, 0.8),
+            c0: [0.36 + 0.1 * rng.next(), 0.035, 0.03, 0.42], c1: [0.62, 0.36, 0.34, 0.0], seed: rng.next() });
+        }
+        for (let i = 0; i < Math.round(70 * sc * k); i++) {         // the pink haze that hangs and drifts for seconds
+          S.add({ pos: at(0.9 * sc).addScaledVector(n, rng.range(0.1, 0.6) * sc), vel: sheet(0.4, 2.2, [0.1, 0.5]).add(V(0, rng.range(0, 0.3), 0)), T: T0 + rng.range(0.05, 0.5), life: rng.range(3.8, 6.5), size: [0.7 * sc, rng.range(1.6, 2.8) * sc], drag: 0.9, grav: -0.04, rot: rng.range(0, TAU), spin: rng.range(-0.25, 0.25),
+            c0: [0.55, 0.22, 0.21, 0.20], c1: [0.66, 0.50, 0.49, 0.0], seed: rng.next() });
+        }
+        for (let i = 0; i < Math.round(260 * sc * k); i++) {        // droplets: thrown fast, fall and bounce off the floor
+          S.add({ pos: at(0.25 * sc), vel: sheet(4, 15, [0.05, 0.45]).add(V(0, rng.range(0, 2.5), 0)), T: T0 + dur * rng.next(), life: rng.range(1.1, 2.4), size: [rng.range(0.016, 0.04), rng.range(0.012, 0.028)], drag: 0.5, grav: 9.8, rot: rng.range(0, TAU),
+            c0: [0.24, 0.010, 0.008, 1], c1: [0.16, 0.008, 0.006, 0.9], seed: rng.next() });
+        }
+        for (let i = 0; i < Math.round(22 * sc * k); i++) {         // scraps of meat and bone
+          S.add({ pos: at(0.2 * sc), vel: sheet(2, 7, [0.2, 0.7]).add(V(0, rng.range(1, 4), 0)), T: T0 + dur * rng.next(), life: rng.range(1.6, 3.0), size: [rng.range(0.05, 0.1), rng.range(0.04, 0.08)], drag: 0.12, grav: 9.8, rot: rng.range(0, TAU), spin: rng.range(-8, 8),
+            c0: [0.20, 0.028, 0.022, 1], c1: [0.15, 0.03, 0.026, 0.95], seed: rng.next() });
+        }
+        for (let i = 0; i < Math.round(28 * sc * k); i++) S.add({ pos: p.clone().addScaledVector(n, 0.2).add(rv(0.25 * sc)), vel: n.clone().multiplyScalar(rng.range(0.4, 1.6)).add(V((rng.next() - .5) * 0.8, rng.range(0.3, 1.2), (rng.next() - .5) * 0.8)),     // steam
+          T: T0 + rng.range(0.03, 0.4), life: rng.range(2.2, 4.0), size: [0.35 * sc, rng.range(1.2, 2.0) * sc], drag: 0.9, grav: -0.35, rot: rng.range(0, TAU), spin: rng.range(-0.4, 0.4), c0: [0.78, 0.70, 0.68, 0.36], c1: [0.86, 0.84, 0.83, 0.0], seed: rng.next() });
+        if (gnd) {                              // a ground hit: the crater's soil, thrown out in a curtain, clods raining back, a dust ring
+          for (let i = 0; i < 170; i++) { const a = rng.range(0, TAU), el = rng.range(0.45, 1.35), s = rng.range(4, 11); S.add({ pos: p.clone().add(V((rng.next() - .5) * 0.6, 0.1, (rng.next() - .5) * 0.6)), vel: V(Math.cos(a) * Math.cos(el) * s, Math.sin(el) * s, Math.sin(a) * Math.cos(el) * s).addScaledVector(tg, s * sl * 0.5), T: T0 + rng.range(0, 0.15), life: rng.range(2.2, 3.8), size: [rng.range(0.15, 0.4), rng.range(0.6, 1.3)], drag: 0.45, grav: 9.8, rot: rng.range(0, TAU), spin: rng.range(-0.8, 0.8), c0: [0.17, 0.13, 0.10, 0.9], c1: [0.24, 0.20, 0.16, 0.0], seed: rng.next() }); }
+          for (let i = 0; i < 50; i++) { const a = rng.range(0, TAU), el = rng.range(0.4, 1.3), s = rng.range(3, 9); S.add({ pos: p.clone(), vel: V(Math.cos(a) * Math.cos(el) * s, Math.sin(el) * s, Math.sin(a) * Math.cos(el) * s), T: T0 + rng.range(0.02, 0.2), life: rng.range(2, 3.4), size: [rng.range(0.06, 0.14), rng.range(0.06, 0.14)], drag: 0.05, grav: 9.8, rot: rng.range(0, TAU), spin: rng.range(-4, 4), c0: [0.1, 0.08, 0.06, 1], c1: [0.12, 0.1, 0.08, 0.9], seed: rng.next() }); }
+          for (let i = 0; i < 90; i++) { const a = i / 90 * TAU, d = V(Math.cos(a), 0, Math.sin(a)); S.add({ pos: p.clone().addScaledVector(d, 0.4), vel: d.multiplyScalar(rng.range(5, 9)).add(V(0, rng.range(0.4, 1.6), 0)), T: T0 + rng.range(0.02, 0.1), life: rng.range(1.4, 2.4), size: [0.2, rng.range(0.7, 1.1)], drag: 1.4, grav: 0.3, rot: rng.range(0, TAU), spin: rng.range(-0.5, 0.5), c0: [0.5, 0.45, 0.38, 0.4], c1: [0.48, 0.44, 0.38, 0.0], seed: rng.next() }); }
+        }
+        break;
+      }
+      case 'pigSpray': {                        // the plug and the rest of the pig bursting through: a cone of red mist and droplets, sparks off the sheared steel
+        const d = f.dir || V(0, 0, 1), sc = f.scale || 1;
+        for (let i = 0; i < Math.round(110 * sc); i++) S.add({ pos: p.clone(), vel: coneDir(d, 0.55, rng, 0.8).multiplyScalar(rng.range(3, 12) * sc), T: T0 + rng.range(0, 0.04), life: rng.range(1.2, 2.6), size: [0.1, rng.range(0.4, 0.9) * sc], drag: 2.0, grav: 0.4, rot: rng.range(0, TAU), spin: rng.range(-0.6, 0.6), c0: [0.48, 0.07, 0.06, 0.8], c1: [0.62, 0.38, 0.36, 0.0], seed: rng.next() });
+        for (let i = 0; i < Math.round(90 * sc); i++) S.add({ pos: p.clone(), vel: coneDir(d, 0.7, rng, 0.8).multiplyScalar(rng.range(3, 14)), T: T0 + rng.range(0, 0.03), life: rng.range(1.0, 2.2), size: [rng.range(0.018, 0.04), 0.015], drag: 0.4, grav: 9.8, rot: rng.range(0, TAU), c0: [0.30, 0.012, 0.01, 1], c1: [0.2, 0.01, 0.008, 0.9], seed: rng.next() });
+        spark(p, d, Math.round(40 * sc), 6, 0.7, T0, 0.035, 0.8);
+        break;
+      }
+      case 'pigSteam': {                        // the steam explosion inside (61 pigSteam): jets of steam and pink mist out of the hatches and the turret ring, or the engine deck, for a few seconds
+        const sc = f.scale || 1, up = V(0, 1, 0), pts = [];
+        const tw = (x, y, z) => TANK.turret.localToWorld(new Vector3(x, y, z)), hw = (x, y, z) => TANK.hull.localToWorld(new Vector3(x, y, z));
+        if (f.bay) pts.push([hw(0.55, 1.42, -2.0), up], [hw(-0.55, 1.42, -2.0), up], [hw(0, 1.42, -2.75), up]);
+        else if (f.bustle) for (const z of [-2.35, -2.6, -2.8]) pts.push([tw(0.25, 0.64, z), up], [tw(-0.25, 0.64, z), up]);
+        else {
+          pts.push([tw(0.48, 0.70, -0.83), up], [tw(-0.71, 0.82, -0.68), up], [hw(0, 1.42, 1.45), up]);
+          for (let i = 0; i < 6; i++) { const a = i / 6 * TAU + 0.3, r = V(Math.cos(a), 0, Math.sin(a)); pts.push([hw(Math.cos(a) * 1.08, TK.YR, TK.RZ + Math.sin(a) * 1.08), r.add(V(0, 0.35, 0)).normalize()]); }
+        }
+        A.add({ pos: p.clone(), T: T0, life: 0.1, size: [2.2 * sc, 0.4], c0: [1.8, 1.4, 1.3, 0.6], c1: [0.6, 0.3, 0.3, 0] });
+        for (const [q, dq] of pts) {
+          for (let t = 0; t < 2.6; t += 0.05) {
+            const kk = Math.exp(-t * 1.1); if (rng.next() > 0.35 + 0.65 * kk) continue;
+            S.add({ pos: q.clone(), vel: coneDir(dq, 0.22, rng, 0.9).multiplyScalar(rng.range(3, 8) * (0.35 + 0.65 * kk) * sc), T: T0 + t + rng.range(0, 0.04), life: rng.range(1.4, 2.6), size: [0.12 * sc, rng.range(0.6, 1.2) * sc], drag: 1.2, grav: -0.5, rot: rng.range(0, TAU), spin: rng.range(-0.6, 0.6),
+              c0: t < 0.4 ? [0.70, 0.36, 0.34, 0.6] : [0.82, 0.78, 0.76, 0.5], c1: [0.88, 0.86, 0.85, 0.0], seed: rng.next() });
+          }
+        }
+        break;
+      }
+      case 'duFlash': {                         // depleted uranium flashing as it erodes: a white flash, burning particles that keep glowing as they fall, black-brown oxide smoke
+        const n = f.normal || V(0, 1, 0), sc = f.scale || 1;
+        A.add({ pos: p.clone().addScaledVector(n, 0.05), T: T0, life: 0.18, size: [1.4 * sc, 0.2], c0: [3.6, 3.5, 3.2, 1], c1: [1.6, 1.2, 0.8, 0] });
+        for (let i = 0; i < 70; i++) A.add({ pos: p, vel: coneDir(n, 1.0, rng, 0.8).multiplyScalar(rng.range(2, 8)), T: T0 + rng.range(0, 0.05), life: rng.range(0.9, 2.0), size: [rng.range(0.02, 0.045), 0.006], drag: 0.6, grav: 6, c0: [3.4, 3.0, 2.2, 1], c1: [1.6, 0.6, 0.15, 0.0], seed: rng.next() });
+        smokePuff(p.clone().addScaledVector(n, 0.1), T0 + 0.05, 10, 0.6, 2.4, [0.12, 0.1, 0.07, 0.55], 0.6, 0.9);
+        break;
+      }
+      case 'duBurn': {                          // inside: the cloud of burning uranium dust and splinters the rod drags in (seen in X-ray)
+        const d = f.dir || V(0, 0, 1);
+        for (let i = 0; i < 90; i++) A.add({ pos: p, vel: coneDir(d, 0.6, rng, 0.8).multiplyScalar(rng.range(2, 9)), T: T0 + rng.range(0, 0.06), life: rng.range(0.7, 1.8), size: [rng.range(0.025, 0.05), 0.008], drag: 1.2, grav: 3, c0: [3.4, 3.1, 2.4, 1], c1: [1.4, 0.5, 0.1, 0], seed: rng.next() });
+        A.add({ pos: p, T: T0, life: 0.25, size: [1.1, 0.3], c0: [3.2, 3.0, 2.6, 0.9], c1: [1.2, 0.6, 0.2, 0] });
+        break;
+      }
+      case 'glassShatter': {                    // a bottle breaking: glinting shards
+        const n = f.normal || V(0, 1, 0);
+        for (let i = 0; i < 40; i++) A.add({ pos: p, vel: coneDir(n, 1.2, rng, 0.8).multiplyScalar(rng.range(1, 4)), T: T0, life: rng.range(0.4, 0.9), size: [rng.range(0.01, 0.025), 0.004], drag: 0.8, grav: 9.8, c0: [1.6, 1.7, 1.5, 0.9], c1: [0.4, 0.5, 0.4, 0], seed: rng.next() });
+        break;
+      }
+      case 'fireWhoosh': {                      // petrol flashing alight: a low, wide rolling fireball, then the flames settle into the puddle (rep.fires keeps them burning)
+        const n = f.normal || V(0, 1, 0), sc = f.scale || 1;
+        for (let i = 0; i < 26; i++) { const r = coneDir(n, 1.3, rng, 0.6); A.add({ pos: p.clone().add(rv(0.15)), vel: r.multiplyScalar(rng.range(0.8, 2.4)).add(V(0, rng.range(0.5, 1.6), 0)), T: T0 + rng.range(0, 0.12), life: rng.range(0.5, 1.1), size: [0.3 * sc, rng.range(0.7, 1.2) * sc], drag: 1.6, grav: -1.8, rot: rng.range(0, TAU), spin: rng.range(-1.5, 1.5), c0: [2.8, 1.4, 0.4, 0.85], c1: [0.6, 0.1, 0.02, 0], seed: rng.next() }); }
+        smokePuff(p.clone().addScaledVector(n, 0.4), T0 + 0.3, 10, 0.8, 3.4, [0.08, 0.075, 0.07, 0.6], 0.9, 0.6);
+        break;
+      }
       case 'plateDebris': {                     // a plate a blast tore off: its pieces tumbling away, a puff of dust and paint
         const nn = f.n || 10, sc = f.size || 1, dir = f.dir || V(0, 1, 0);
         for (let i = 0; i < nn; i++) S.add({ pos: p.clone().add(rv(0.25 * sc)), vel: coneDir(dir, 0.7, rng, 0.9).multiplyScalar(rng.range(6, 22)).add(V(0, rng.range(2, 8), 0)), T: T0 + rng.range(0, 0.04), life: rng.range(1.4, 2.6), size: [rng.range(0.1, 0.3) * sc, rng.range(0.1, 0.3) * sc], drag: 0.08, grav: 9.8, rot: rng.range(0, TAU), spin: rng.range(-9, 9), c0: [0.09, 0.09, 0.085, 1], c1: [0.08, 0.08, 0.075, 0.85], seed: rng.next() });
@@ -207,7 +296,17 @@ function buildParticles(rep) {
   }
   // smoke trail of a missile / rocket with a burning motor: puffs left behind the nozzle along the approach (and a stretch already hanging in the air behind
   // where the replay picks it up), plus the hot exhaust core
-  if (rep.shell.trail && rep.out.firstHit) {
+  if (rep.shell.trail === 'pig') {              // the pig at Mach 6: its skin scorches in the ~2000 K shock layer round its snout - a glowing cap, a trail of smoke and steam
+    const tail = rep.shell.len * (rep.shell.sc || 1), A0 = bodyStateAt(rep, 0), dir = A0.dir.clone(), vS = rep.approach.vS;
+    for (let i = 1; i <= 60; i++) { const s = i * 0.2, q = A0.pos.clone().addScaledVector(dir, -(tail + s)); S.add({ pos: q.add(rv(0.05)), vel: rv(0.1), T: -s / vS, life: rng.range(2.6, 4.0), size: [0.32, rng.range(0.7, 1.1)], drag: 0.6, grav: -0.08, rot: rng.range(0, TAU), spin: rng.range(-0.4, 0.4), c0: [0.55, 0.52, 0.5, 0.3], c1: [0.62, 0.6, 0.58, 0.0], seed: rng.next() }); }
+    let last = null;                              // (puffs every ~12 cm of the path: the approach is fast far out and slow at the end)
+    for (let T = 0; T < rep.T_imp; T += 0.004) {
+      const b = bodyStateAt(rep, T), q = b.pos.clone().addScaledVector(b.dir, -tail); if (last && last.distanceTo(q) < 0.12) continue; last = q.clone();
+      S.add({ pos: q.clone().add(rv(0.05)), vel: b.dir.clone().multiplyScalar(-0.3).add(rv(0.12)), T, life: rng.range(2.4, 3.8), size: [0.3, rng.range(0.6, 1.0)], drag: 0.6, grav: -0.08, rot: rng.range(0, TAU), spin: rng.range(-0.4, 0.4), c0: [0.5, 0.47, 0.45, 0.34], c1: [0.6, 0.58, 0.56, 0.0], seed: rng.next() });
+      A.add({ pos: b.pos.clone().addScaledVector(b.dir, -0.08).add(rv(0.04)), vel: b.dir.clone().multiplyScalar(-0.8).add(rv(0.2)), T, life: 0.12, size: [0.5, 0.28], drag: 1.0, c0: [2.2, 1.25, 0.7, 0.45], c1: [0.8, 0.25, 0.08, 0.0], seed: rng.next() });
+    }
+  }
+  if (rep.shell.trail === true && rep.out.firstHit) {
     const tail = rep.shell.len * (rep.shell.sc || 1) * 1.02, A0 = bodyStateAt(rep, 0), dir = A0.dir.clone(), vS = rep.approach.vS;
     for (let i = 1; i <= 28; i++) {                                             // older smoke further back
       const s = i * 0.45, p = A0.pos.clone().addScaledVector(dir, -(tail + s));
@@ -259,8 +358,14 @@ function makeShellModel(sh) {
   } else if (sh.type === 'apds') {
     cylZ(r * 0.55, r * 0.55, L * 0.7, dark, -L * 0.1); coneZ(r * 0.55, L * 0.32, dark, L * 0.41); coneZ(r * 0.5, L * 0.28, metal, -L * 0.58).rotation.x = PI;      // boat-tail: apex pointing backwards (it used to stand sideways, detached from the core)
     cylZ(r * 0.62, r * 0.62, L * 0.06, cop, -L * 0.42);
+  } else if (sh.type === 'hesh') {                // squash head: thin-walled body, a big rounded nose (the plastic filling flattens on the plate), copper driving band (rifled gun), base fuze
+    const olive = new MeshStandardMaterial({ color: 0x5d6b45, roughness: 0.55, metalness: 0.35 });
+    cylZ(r, r, L * 0.6, olive, -L * 0.12);
+    const nose = new SphereGeometry(r, 22, 12, 0, TAU, 0, PI / 2); nose.scale(1, 1.25, 1); nose.rotateX(PI / 2); add(nose, olive, 0, 0, L * 0.18);
+    cylZ(r * 1.01, r * 1.01, L * 0.04, red, L * 0.06); cylZ(r * 1.04, r * 1.04, L * 0.05, cop, -L * 0.32); cylZ(r * 0.9, r * 0.9, L * 0.05, dark, -L * 0.44);
   } else if (sh.type === 'apfsds') {
-    cylZ(r * 0.6, r * 0.6, L * 0.85, dark, 0); coneZ(r * 0.6, L * 0.12, metal, L * 0.48);
+    const rod = sh.du ? new MeshStandardMaterial({ color: 0x24272a, roughness: 0.5, metalness: 0.85, emissive: 0x1a0c04, envMapIntensity: 1.1 }) : dark;      // depleted uranium: dull black-grey
+    cylZ(r * 0.6, r * 0.6, L * 0.85, rod, 0); coneZ(r * 0.6, L * 0.12, sh.du ? rod : metal, L * 0.48);
     for (let i = 0; i < 6; i++) { const a = i / 6 * TAU; const fin = new BoxGeometry(r * 0.12, r * 2.8, L * 0.18); const m = add(fin, metal, Math.cos(a) * r * 0.9, Math.sin(a) * r * 0.9, -L * 0.44); m.rotation.z = a - PI / 2; m.rotation.set(0, 0, a + PI / 2); }
     cylZ(r * 0.95, r * 0.95, L * 0.05, cop, -L * 0.5);
   } else if (sh.type === 'heat') {
@@ -329,6 +434,11 @@ function startReplay(rep, opts = {}) {
   R.shellModel = makeShellModel(rep.shell); R.bodyGroup.add(R.shellModel);
   R.aftermath = false; R.holdEnd = 0;
   brBegin(rep); brBake(rep); brAt(rep, 0);            // what this shot bends, tears or blows off (75_breakage.js); intact until its moment comes
+  // the marks are laid out in the frames of the vehicle AS THIS SHOT FOUND IT: fireShot commits the shot first (vsCommit), so closeReplay above has already put a
+  // turret this very shot blows off where it lands (and the hull where it is thrown) - the marks on the turret then hung in the air where it had been
+  { VS.live = (rep.pre && rep.pre.pose) || VS_STAND; vsApplyRoot(APP.pose.hullYaw);
+    if (rep.pre && rep.pre.turret) vsPlaceTurret(rep.pre.turret); else { TANK.turret.position.set(0, TK.YR + 0.003, TK.RZ); TANK.turret.rotation.set(0, APP.pose.turretYaw, 0); TANK.blown = false; }
+    TANK.root.updateMatrixWorld(true); }
   afBuildMarks(rep);                                  // surface marks appear at their event time and stay after the replay (73_aftermath.js)
   buildPathLine(rep); sfBuild(rep);
   R.camTrack = buildCameraTrack(rep);
@@ -470,12 +580,13 @@ function buildCameraTrack(rep) {
     // phases
     let dDes, elDes, azDes;
     const spread = wsum > 0 ? 1 : 0;
-    const blowT = rep.turretBlow ? rep.turretBlow.T : (rep.dets.length ? rep.dets[0].T : 1e9);
-    const wide = smoothstep(blowT - 1.5, blowT - 0.15, T);
+    const blowT = rep.turretBlow ? (rep.pig ? Math.max(rep.turretBlow.T, rep.T_imp + 1.5) : rep.turretBlow.T) : (rep.dets.length ? rep.dets[0].T : 1e9);     // (the pig knocks the turret off as it hits: no pull-back during its approach)
+    const wide = smoothstep(blowT - 1.5, blowT - 0.15, T), wideP = rep.pig ? smoothstep(rep.T_imp - 0.05, rep.T_imp + 0.55, T) : 0;     // the pig: pull back as it splashes - a 4 m wide sheet, the vehicle thrown
     if (T < rep.T_imp) { dDes = lerp(6.4, 5.4, smoothstep(0, 1, T / rep.T_imp)); elDes = 0.17; azDes = az0; }
     else if (T < firstCross + 0.6) { dDes = 5.4 - 0.6 * smoothstep(rep.T_imp, firstCross, T); elDes = 0.17; azDes = az0; }
     else { dDes = 8.8 - 1.2 * Math.min(ew, 2); elDes = 0.34; azDes = az0 + 0.14 * (T - firstCross); }
     dDes = lerp(dDes, 12.5, wide); elDes = lerp(elDes, 0.42, wide);
+    if (wideP > 0) { dDes = Math.max(dDes, lerp(dDes, 10.5, wideP)); elDes = lerp(elDes, 0.26, wideP); }
     if (rep.near && T >= rep.T_imp) { dDes = Math.max(dDes, 0.9 * rep.near.p.distanceTo(center) + 5.5); elDes = Math.max(elDes, 0.36); }
     if (wideM > 0) { dDes = lerp(dDes, 2.6 * mega.scale + 8, wideM); elDes = lerp(elDes, 0.2, wideM); let da = azM - azDes; da = Math.atan2(Math.sin(da), Math.cos(da)); azDes += da * wideM; }
     const kf = 1 - Math.exp(-6 * dt), kd = 1 - Math.exp(-(3.6 + 7 * wideM * (1 - smoothstep(0.4, 1.5, T - (mega ? mega.T : 0)))) * dt);     // (the camera is thrown back by a big blast: fast)
@@ -531,6 +642,7 @@ function poseShell(mdl, b, T, f) {
   mdl.position.copy(_spC); mdl.quaternion.copy(_spQa);
   mdl.rotateZ(T * (mdl.userData.spin !== undefined ? mdl.userData.spin : 9));      // roll about its own axis (a missile rolls slowly, a bomb hardly)
   if (mdl.userData.tumble) mdl.rotateX(Math.sin(T * mdl.userData.tumble) * 0.35);  // the iron lump wobbles as it falls
+  if (mdl.userData.flip) mdl.rotateX(T * mdl.userData.flip);                       // a thrown bottle turns end over end
 }
 /** a long rod erodes from the nose while it drills through plates: its length follows the residual penetration, interpolated between the key frames */
 function rodScale(rep, b) {
@@ -556,7 +668,7 @@ function applyReplay(T) {
   }
   /* body */
   const b = bodyStateAt(rep, T), mdl = R.shellModel;
-  const vis = b.alive && !(T < 0.04);
+  const vis = b.alive && !(T < 0.04) && !(rep.pig && rep.pig.hideT !== null && T > rep.pig.hideT);      // (the pig is a slurry and a plug once it is through the armour)
   mdl.visible = vis;
   const jetPhase = rep.shell.type === 'heat' && T >= rep.T_imp;
   if (vis) {
@@ -607,6 +719,8 @@ function applyReplay(T) {
     const v = w * Math.exp(-a * 6); if (v > li) { li = v; R.light.position.copy(f.pos); }
   }
   for (const f of rep.fx) if (f.kind === 'megaBlast' && T >= f.T && T < f.T + 1.6) { const s = T - f.T, v = 2.6 * f.scale * (0.7 * Math.exp(-s * 10) + 0.3 * Math.exp(-s * 2.5)); if (v > li) { li = v; R.light.position.copy(f.pos).add(new Vector3(0, 0.8 * f.scale, 0)); } }   // the flash, then the fireball's glow dying in the dust
+  for (const f of rep.fx) if ((f.kind === 'duFlash' || f.kind === 'fireWhoosh') && T >= f.T && T < f.T + 0.8) { const v = (f.kind === 'duFlash' ? 1.6 : 1.1) * Math.exp(-(T - f.T) * (f.kind === 'duFlash' ? 9 : 3)); if (v > li) { li = v; R.light.position.copy(f.pos).addScaledVector(f.normal || new Vector3(0, 1, 0), 0.4); } }
+  for (const f of rep.fx) if (f.kind === 'pigSplash' && T >= f.T && T < f.T + 0.5) { const v = 2.4 * f.scale * Math.exp(-(T - f.T) * 14); if (v > li) { li = v; R.light.position.copy(f.pos).addScaledVector(f.normal, 0.6); } }   // the shocked air flashes white for a few ms
   if (rep.fires.length) for (const fr of rep.fires) if (T > fr.T0) { const v = (0.55 + 0.3 * Math.sin(T * 23 + fr.pos.x * 7) + 0.15 * Math.sin(T * 41)) * Math.min(1, (T - fr.T0) * 2); if (v > li * 0.9 && li < 0.4) { li = Math.max(li, v * 0.7); R.light.position.copy(fr.pos); } }
   R.light.intensity = li * 70; R.light.color.setHex(0xffa860);
   /* module looks */
@@ -656,10 +770,12 @@ function applyReplay(T) {
     // impact shake
     for (const f of rep.fx) if ((f.kind === 'bigExplosion') && T >= f.T && T < f.T + 0.9) { const a = Math.exp(-(T - f.T) * 4) * 0.12 * f.scale; RIG.override.shake = new Vector3((Math.random() - .5) * a, (Math.random() - .5) * a, (Math.random() - .5) * a); }
     for (const f of rep.fx) if (f.kind === 'megaBlast' && T >= f.T && T < f.T + 2.4) { const a = Math.exp(-(T - f.T) * 2.2) * 0.07 * f.scale; RIG.override.shake = (RIG.override.shake || new Vector3()).add(new Vector3((Math.random() - .5) * a, (Math.random() - .5) * a, (Math.random() - .5) * a)); }   // the ground rolls
+    for (const f of rep.fx) if (f.kind === 'pigSplash' && !f.pen && T >= f.T && T < f.T + 1.2) { const a = Math.exp(-(T - f.T) * 3.5) * 0.11 * f.scale; RIG.override.shake = (RIG.override.shake || new Vector3()).add(new Vector3((Math.random() - .5) * a, (Math.random() - .5) * a, (Math.random() - .5) * a)); }   // 600 MJ arriving in a millisecond
   }
   /* post: chromatic flash on impacts */
   let flash = 0, ca = 0;
   for (const f of rep.fx) if ((f.kind === 'impactFlash' || f.kind === 'bigExplosion' || f.kind === 'flash' || f.kind === 'megaBlast') && T >= f.T && T < f.T + 0.5) { const a = Math.exp(-(T - f.T) * (f.kind === 'megaBlast' ? 9 : 14)); flash = Math.max(flash, a * (f.kind === 'megaBlast' ? 0.62 : f.kind === 'bigExplosion' ? 0.35 : 0.12)); ca = Math.max(ca, a * (f.kind === 'megaBlast' ? 0.008 : 0.004)); }
+  for (const f of rep.fx) if (f.kind === 'pigSplash' && !f.pen && T >= f.T && T < f.T + 0.4) { const a = Math.exp(-(T - f.T) * 16); flash = Math.max(flash, a * 0.3 * f.scale); ca = Math.max(ca, a * 0.005); }
   APP.fin.uniforms.uFlash.value = flash; APP.fin.uniforms.uCA.value = ca + (R.slowmo ? 0.0007 : 0);
 }
 

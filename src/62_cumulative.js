@@ -73,6 +73,7 @@ function vsWasDestroyed() { return VS.on && !!VS.mod && VS.dead; }
 function vsHoleR(sh) {
   if (sh.breach || sh.type === 'he') return 0.06 + 0.07 * Math.cbrt(Math.max(sh.fill, 0.1));        // a contact explosion tears the plate open
   if (sh.type === 'blunt') return sh.blunt.D / 2;
+  if (sh.type === 'pig') return dgRadii('ap', sh.cal, sh.cal, false).rin;                            // the disc it punches out is its own diameter
   const bore = (typeof AF_BORE !== 'undefined' && AF_BORE[sh.id]) || sh.cal;
   if (sh.type === 'heat') return dgRadii('heat', bore, 0, false).rin;
   const core = sh.type === 'apfsds' || sh.type === 'apds' ? sh.cal : 0;
@@ -85,7 +86,7 @@ function vsAddScar(rep, d) {
   if (d.kind === 'pen') sc = { kind: 'hole', r: d.rHole || r, f: 0.03 };                                                  // (a blast tears holes as large as it can: rHole)
   else if (d.kind === 'stop') {
     // the part of the plate's resistance the round used up stays used up: a crater as deep as its penetration got (a contact burst spalls, a lump dents)
-    const used = clamp((d.Pw || 0) / Math.max(d.req || 1, 1), 0, 0.92) * (sh.type === 'he' ? 0.45 : sh.type === 'blunt' ? 0.4 : d.jet || sh.type === 'heat' ? 0.85 : 0.9);
+    const used = clamp((d.Pw || 0) / Math.max(d.req || 1, 1), 0, 0.92) * (sh.type === 'he' ? 0.45 : sh.type === 'blunt' || sh.type === 'pig' ? 0.4 : d.jet || sh.type === 'heat' ? 0.85 : 0.9);
     sc = { kind: 'crater', r: r * (sh.type === 'heat' ? 1.6 : 2.2), f: 1 - used };
   } else if (d.kind === 'rico') sc = { kind: 'gouge', r: r * 1.6, f: 0.88 };
   S.partObj.updateWorldMatrix(true, false);

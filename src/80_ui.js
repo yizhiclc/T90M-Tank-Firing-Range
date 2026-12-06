@@ -16,11 +16,22 @@ function shellIcon(sh) {
     case 'grad': return g(`<path d="M4 11h62l8 2-8 2H4z" fill="${c}22"/><path d="M6 11l-3-4M6 15l-3 4M10 11l-2-4M10 15l-2 4"/><path d="M58 11v4" stroke-width="2"/>`);
     case 'bomb': return g(`<path d="M14 7h34c10 0 18 3 22 6-4 3-12 6-22 6H14l-4-3v-6z" fill="${c}26"/><path d="M14 7l-8-4v20l8-4M10 4v18"/><path d="M50 7v12" stroke-width="2.2"/>`);
     case 'iron': return g(`<path d="M24 5l26-1 8 6-1 10-9 5-24-1-6-7 1-8z" fill="${c}40"/><path d="M30 9l8 3M44 15l6-2M34 19l4-3" stroke-width="1"/>`);
+    case 'fpv': return g(`<circle cx="20" cy="7" r="5"/><circle cx="20" cy="19" r="5"/><circle cx="40" cy="7" r="5"/><circle cx="40" cy="19" r="5"/><path d="M20 7l20 12M20 19l20-12" stroke-width="2"/><path d="M44 10h18l10 3-10 3H44z" fill="${c}40"/>`);
+    case 'rkg3': return g(`<path d="M42 8h18a5 5 0 0 1 0 10H42z" fill="${c}40"/><path d="M28 12h14v2H28z"/><path d="M28 13L14 6v14z" fill="${c}22"/>`);
+    case 'lancet': return g(`<path d="M8 12h56l8 1-8 1H8z" fill="${c}33"/><path d="M50 13l-6-9M50 13l-6 9M22 13l-6-10M22 13l-6 10"/><path d="M5 7v12" stroke-width="2"/>`);
+    case 'efp': return g(`<path d="M32 8c6-1 14 0 22 5-8 5-16 6-22 5l-5 3V5z" fill="${c}55"/><path d="M8 10h14M4 13h18M8 16h14" stroke-width="1"/>`);
+    case 'krasnopol': return g(`<path d="M6 10h52l12 3-12 3H6z" fill="${c}26"/><path d="M50 10l-3-5M50 16l-3 5M12 10l-4-6M12 16l-4 6"/><circle cx="68" cy="13" r="1.5" fill="${c}"/>`);
+    case 'mine': return g(`<path d="M14 15c0-3 12-5 26-5s26 2 26 5v3c0 3-12 5-26 5s-26-2-26-5z" fill="${c}40"/><path d="M33 10V6h14v4" fill="${c}33"/>`);
+    case 'molotov': return g(`<path d="M22 9h22c4 0 6 2 6 4s-2 4-6 4H22l-4-2v-4z" fill="${c}30"/><path d="M50 12h8v2h-8z"/><path d="M58 13c4-6 8-4 12-8-1 5 2 7-1 11-3 3-8 2-11-3z" fill="${c}55"/>`);
+    case 'ball': return g(`<circle cx="44" cy="13" r="9" fill="${c}40"/><path d="M14 10h16M10 13h20M14 16h16" stroke-width="1"/>`);
+    case 'stone': return g(`<path d="M30 6l14-2 10 6 2 9-8 6-16-1-6-8z" fill="${c}40"/><path d="M36 10l6 3M44 16l5 1" stroke-width="1"/>`);
+    case 'pig': return g(`<path d="M14 13c0-5 8-8 20-8h14c6 0 10 2 13 4l7 1.5c1.5 .4 2 1.6 2 2.5s-.5 2.1-2 2.5l-7 1.5c-3 2-7 4-13 4H34c-12 0-20-3-20-8z" fill="${c}38"/><path d="M68 10.5v5" stroke-width="2"/><path d="M50 6l-4-4-2 5M24 19l-6 4M40 20l-6 4M20 8l-6-3" stroke-width="1.2"/><path d="M14 13c-3 0-5-2-4-4 1-1.6 3-.6 2 1" stroke-width="1"/><circle cx="58" cy="10" r=".9" fill="${c}"/><path d="M76 13h3M76 9l2-1M76 17l2 1" stroke-width="1"/>`);
   }
   switch (sh.type) {
     case 'ap': return g(`<path d="M6 8h34l14 5-14 5H6z" fill="${c}22"/><path d="M40 8c8 0 16 3 22 5-6 2-14 5-22 5" fill="${c}33"/><path d="M62 13h8" /><path d="M10 6v14M16 7v12" stroke-width="2"/>`);
     case 'apds': return g(`<path d="M4 9l10-1v10l-10-1z" fill="${c}22"/><path d="M14 11h40l12 2-12 2H14z" fill="${c}44"/><path d="M4 6l8 3M4 20l8-3"/>`);
     case 'apfsds': return g(`<path d="M4 8l6 5-6 5z" fill="${c}33"/><path d="M10 12h56l8 1-8 1H10z" fill="${c}55"/><path d="M12 9l6 4-6 4M20 9l6 4-6 4" />`);
+    case 'hesh': return g(`<path d="M6 8h36c8 0 14 2 16 5-2 3-8 5-16 5H6z" fill="${c}26"/><path d="M34 8v10" stroke-width="2.2"/><path d="M12 8v10M16 8v10" stroke-width="1.2"/>`);
     case 'heat': return g(`<path d="M6 8h28l14 5-14 5H6z" fill="${c}22"/><path d="M48 13h24"/><path d="M6 6l6 2M6 20l6-2"/><path d="M14 8v10" stroke-width="2"/>`);
     default: return g(`<path d="M6 7h38l14 6-14 6H6z" fill="${c}30"/><path d="M12 7v12M18 7v12" stroke-width="2"/><path d="M58 13h8"/>`);
   }
@@ -32,13 +43,13 @@ function shellIcon(sh) {
    convolution reverb (generated hangar impulse response), bus compressor and a slow-motion low-pass.
    No pure melodic tones anywhere.                                                              */
 const SFX = {
-  ctx: null, on: true, slow: 1, bus: null, master: null, lp: null, wet: null, white: null, brown: null, impulse: null, fireNode: null, fireGain: null, popT: 0,
+  ctx: null, on: true, vol: 1, slow: 1, bus: null, master: null, lp: null, wet: null, white: null, brown: null, impulse: null, fireNode: null, fireGain: null, popT: 0,
   init() {
     if (this.ctx || !this.on) return;
     try {
       const c = this.ctx = new (window.AudioContext || window.webkitAudioContext)();
       const comp = c.createDynamicsCompressor(); comp.threshold.value = -16; comp.knee.value = 14; comp.ratio.value = 7; comp.attack.value = 0.002; comp.release.value = 0.28;
-      this.master = c.createGain(); this.master.gain.value = 1.25;
+      this.master = c.createGain(); this.master.gain.value = this.level();
       this.lp = c.createBiquadFilter(); this.lp.type = 'lowpass'; this.lp.frequency.value = 19000; this.lp.Q.value = 0.5;
       this.bus = c.createGain();
       const dry = c.createGain(), verb = c.createConvolver(); this.wet = c.createGain(); this.wet.gain.value = 0.24;
@@ -59,7 +70,12 @@ const SFX = {
     for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch); let y = 0; for (let i = 0; i < n; i++) { const x = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 2.8); y += (x - y) * (0.55 - 0.45 * i / n); d[i] = y * 1.6; } }
     return ir;
   },
-  ok() { return this.ctx && this.on; },
+  ok() { return this.ctx && this.on && this.vol > 0; },
+  /** the master gain after the compressor: 1.25 at full volume (the level everything was mixed at), the slider's square below that (closer to how loud it
+      sounds than a straight line), 0 when muted - so muting also silences what is already ringing (the fire crackle, reverb tails) */
+  level() { return this.on ? 1.25 * this.vol * this.vol : 0; },
+  setVol(v) { this.vol = clamp(v, 0, 1); this.apply(); },
+  apply() { if (this.ctx && this.master) this.master.gain.setTargetAtTime(this.level(), this.ctx.currentTime, 0.03); },      // a 30 ms glide: no click
   src(buf, t, dur) { const s = this.ctx.createBufferSource(); s.buffer = buf; s.start(t, Math.random() * Math.max(0.01, buf.duration - dur - 0.05)); s.stop(t + dur + 0.05); return s; },
   env(g, t, a, hold, r, peak) { const p = g.gain; p.cancelScheduledValues(t); p.setValueAtTime(0.0001, t); p.exponentialRampToValueAtTime(Math.max(0.0002, peak), t + a); p.setValueAtTime(Math.max(0.0002, peak), t + a + hold); p.exponentialRampToValueAtTime(0.0001, t + a + hold + r); },
   /** filtered noise burst: type lowpass/highpass/bandpass, cutoff sweeping f0->f1 */
@@ -114,6 +130,23 @@ const SFX = {
   whistle() {                    // falling bomb / iron lump: a descending airy whistle (band-passed noise, no tone) and the rush of air
     this.noise('white', 0, 0.3, 0.55, 0.25, 0.42, 'bandpass', 2600, 700, 14);
     this.noise('white', 0.1, 0.4, 0.5, 0.3, 0.3, 'bandpass', 900, 300, 2);
+  },
+  drone() {                      // an FPV quad / a loitering munition coming in: the buzzing whine of the motors, rising as it closes in
+    if (!this.ok()) return; const c = this.ctx, t = c.currentTime, k = this.slow, o = c.createOscillator(), f = c.createBiquadFilter(), gN = c.createGain();
+    o.type = 'sawtooth'; o.frequency.setValueAtTime(190, t); o.frequency.exponentialRampToValueAtTime(330, t + 1.4 * k);
+    f.type = 'bandpass'; f.frequency.value = 900; f.Q.value = 1.2; this.env(gN, t, 0.25 * k, 0.9 * k, 0.4 * k, 0.16);
+    o.connect(f); f.connect(gN); gN.connect(this.bus); o.start(t); o.stop(t + 1.8 * k);
+    this.noise('white', 0, 0.3, 0.9, 0.4, 0.12, 'bandpass', 2400, 3200, 2);
+  },
+  glass() {                      // a bottle smashing
+    this.noise('white', 0, 0.001, 0.01, 0.12, 0.6, 'highpass', 3500, 2500, 0.8); this.ticks(0.01, 24, 0.35, 0.3, 3000, 9000);
+  },
+  toss() { this.noise('white', 0, 0.05, 0.12, 0.3, 0.22, 'bandpass', 700, 1500, 1.2); },      // something thrown through the air
+  splat() {                      // the pig at 2 km/s: the sonic crack it drags along, a colossal wet slap, ringing steel, the hiss of steam
+    this.noise('white', 0, 0.001, 0.004, 0.05, 0.9, 'highpass', 2500, 900, 0.6);
+    this.noise('brown', 0.004, 0.002, 0.05, 0.9, 1.0, 'lowpass', 900, 70, 0.8); this.thump(0.004, 64, 20, 0.9, 1.0);
+    this.noise('pink', 0.01, 0.003, 0.08, 0.5, 0.75, 'bandpass', 520, 140, 1.2); this.modal(0.02, 190, 8, 0.35, 0.9, 10);
+    this.noise('white', 0.08, 0.3, 0.9, 1.4, 0.22, 'highpass', 3200, 2200, 0.5);
   },
   crash() {                      // the iron lump: a huge dull blow and grinding, ringing steel
     this.noise('brown', 0, 0.002, 0.06, 1.0, 1.0, 'lowpass', 600, 60, 0.8); this.thump(0, 70, 22, 0.8, 1.0);
@@ -185,13 +218,31 @@ const SFX = {
 /* -------------------------------- helpers ------------------------------------ */
 function toast(msg, ms = 1500) { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(UI.toastT); UI.toastT = setTimeout(() => t.classList.remove('on'), ms); }
 function setRangeFill(el) { const p = (el.value - el.min) / (el.max - el.min) * 100; el.style.setProperty('--p', p + '%'); }
+/* volume: the slider next to the sound button (it stays in the corner during a replay) and the - / = keys; remembered in this browser */
+const VOL_KEY = 'armorlab.volume';
+function volLoad() { try { const v = parseFloat(localStorage.getItem(VOL_KEY)); if (isFinite(v)) return clamp(v, 0, 1); } catch (e) { } return 1; }
+function volSave() { try { localStorage.setItem(VOL_KEY, SFX.vol.toFixed(2)); } catch (e) { } }
+function volUI() {
+  const s = $('#sVol'); if (!s) return; const p = Math.round(SFX.vol * 100);
+  s.value = p; setRangeFill(s); $('#vVol').textContent = p + '%';
+  $('#btnSnd').textContent = '音效 ' + (SFX.on ? '开' : '关'); s.parentNode.classList.toggle('mute', !SFX.on);
+}
+function setVolume(v, preview) {
+  SFX.setVol(v); if (!SFX.on && SFX.vol > 0) SFX.on = true;      // turning it up un-mutes, as in any player
+  SFX.init(); SFX.apply(); volUI(); volSave();
+  if (preview && SFX.ok()) SFX.clank(0.3);      // one short clank at the new level
+}
+function volHint() {      // a replay hides the top bar but leaves the sound buttons in the corner: light them up there; otherwise a toast
+  if (REPLAY.active) { const t = $('.topr'); t.classList.add('hot'); clearTimeout(UI.volT); UI.volT = setTimeout(() => t.classList.remove('hot'), 1200); }
+  else toast(SFX.on ? '音量 ' + Math.round(SFX.vol * 100) + '%' : '音效 关', 900);
+}
 function fmtT(t) { return t.toFixed(2) + ' s'; }
 
 /* ------------------------------- armour mode ---------------------------------- */
 function updateOverlayUniforms() {
   const sh = APP.shell, rg = shellAtRange(sh, APP.range);
   U.ovPen.value = rg.pen; U.ovCal.value = sh.cal; U.ovNorm.value = sh.norm; U.ovR0.value = sh.rico[0]; U.ovR1.value = sh.rico[1];
-  U.ovType.value = sh.breach ? 3 : sh.type === 'blunt' ? 4 : sh.type === 'heat' ? 1 : sh.type === 'he' ? 2 : 0;
+  U.ovType.value = sh.type === 'fire' ? 7 : sh.type === 'hesh' ? 6 : sh.breach ? 3 : sh.type === 'pig' ? 5 : sh.type === 'blunt' ? 4 : sh.type === 'heat' ? 1 : sh.type === 'he' ? 2 : 0;
   U.ovDive.value = sh.attack && sh.attack !== 'direct' ? sh.dive : 0;
 }
 function setMode(m) {
@@ -205,9 +256,9 @@ function setMode(m) {
   HOVER.key = '';
 }
 /* ammunition groups of the selector tabs: gun rounds (keys 1-8), missiles & rockets, bombs & the iron lump (Shift+1-5 for the rounds after the first 8) */
-const SH_GROUPS = [{ g: 'gun', cn: '炮弹' }, { g: 'msl', cn: '导弹 · 火箭弹' }, { g: 'air', cn: '航弹 · 其他' }];
-function shGroup(sh) { return !sh.cat ? 'gun' : sh.cat === '导弹' || sh.cat === '火箭弹' ? 'msl' : 'air'; }
-function shKey(i) { return i < 8 ? String(i + 1) : '⇧' + (i - 7); }
+const SH_GROUPS = [{ g: 'gun', cn: '炮弹' }, { g: 'msl', cn: '导弹 · 火箭' }, { g: 'uav', cn: '无人机' }, { g: 'air', cn: '航弹 · 炮兵' }, { g: 'misc', cn: '其他' }];
+function shGroup(sh) { const c = sh.cat; return !c ? 'gun' : c === '导弹' || c === '火箭弹' ? 'msl' : c === '无人机' ? 'uav' : c === '航弹' || c === '炮兵' ? 'air' : 'misc'; }
+function shKey(i) { return i < 8 ? String(i + 1) : i < 17 ? '⇧' + (i - 7) : i === 17 ? '⇧0' : ''; }      // ([ ] steps through all of them)
 function showShellGroup(g) {
   $$('#shtabs button').forEach(b => b.classList.toggle('on', b.dataset.g === g));
   $$('#shells .card').forEach(c => c.classList.toggle('off', c.dataset.g !== g));
@@ -220,13 +271,13 @@ function selectShell(i) {
   toast('弹种: ' + sh.short + ' · ' + sh.gun);
 }
 function renderStat() {
-  const sh = APP.shell, rg = shellAtRange(sh, APP.range), tbl = penTable(sh), blunt = sh.type === 'blunt';
-  const penLab = sh.breach ? '接触爆炸可炸穿' : blunt ? '可砸穿 (法向)' : '当前距离穿深';
-  const fuze = sh.fuze > 0 ? (sh.fuze * 1000).toFixed(1) + ' ms' : sh.type === 'heat' ? '触发' : sh.type === 'he' ? '瞬发 (触发)' : '—';
+  const sh = APP.shell, rg = shellAtRange(sh, APP.range), tbl = penTable(sh), pig = sh.type === 'pig', blunt = sh.type === 'blunt' || pig, hesh = sh.type === 'hesh', fire = sh.type === 'fire';
+  const penLab = sh.breach ? (sh.attack === 'mine' ? '贴身爆炸可炸穿' : '接触爆炸可炸穿') : pig ? '可冲塞穿透 (正撞)' : blunt ? '可砸穿 (法向)' : hesh ? '可碎甲 (均质钢板)' : fire ? '穿透' : '当前距离穿深';
+  const fuze = sh.fuze > 0 ? (sh.fuze * 1000).toFixed(1) + ' ms' : sh.type === 'hesh' ? '弹底 (压扁后起爆)' : sh.type === 'fire' ? '布条明火' : sh.attack === 'mine' ? '压发' : sh.type === 'heat' ? '触发' : sh.type === 'he' ? '瞬发 (触发)' : '—';
   $('#stat').innerHTML = `<div class="t">${sh.short} · ${sh.cn}</div><div class="g">${sh.gun}</div>
-    <table><tr><th>距离</th>${tbl.map(r => `<th>${r.r}</th>`).join('')}</tr><tr class="cur"><td>${sh.breach ? '炸穿 mm' : blunt ? '砸穿 mm' : '穿深 mm'}</td>${tbl.map(r => `<td>${Math.round(r.pen)}</td>`).join('')}</tr>
+    <table><tr><th>距离</th>${tbl.map(r => `<th>${r.r}</th>`).join('')}</tr><tr class="cur"><td>${sh.breach ? '炸穿 mm' : pig ? '冲穿 mm' : blunt ? '砸穿 mm' : hesh ? '碎甲 mm' : fire ? '— (燃烧)' : '穿深 mm'}</td>${tbl.map(r => `<td>${Math.round(r.pen)}</td>`).join('')}</tr>
     <tr><td>速度 m/s</td>${tbl.map(r => `<td style="color:#8a949c">${Math.round(r.v)}</td>`).join('')}</tr></table>
-    <div class="kv"><span>${penLab}</span><span style="color:var(--acc2)">${Math.round(rg.pen)} mm</span><span>弹道</span><span>${attackText(sh)}</span><span>${blunt ? '质量 / 尺寸' : '弹重 / 口径'}</span><span>${sh.mass} kg / ${sh.cal} mm</span>${blunt ? `<span>动能 / 落速</span><span>${(0.5 * sh.mass * rg.v * rg.v / 1e6).toFixed(1)} MJ / ${Math.round(rg.v)} m/s</span>` : ''}<span>装药</span><span>${sh.fill > 0 ? sh.fill + ' kg TNT当量' : '— (无)'}</span><span>引信</span><span>${fuze}</span><span>法线化 / 跳弹角</span><span>${sh.type === 'he' ? '— (接触即爆)' : sh.norm + '° / ' + sh.rico[0] + '-' + sh.rico[1] + '°'}</span></div>
+    <div class="kv"><span>${penLab}</span><span style="color:var(--acc2)">${Math.round(rg.pen)} mm</span><span>弹道</span><span>${attackText(sh)}</span><span>${blunt ? '质量 / 尺寸' : '弹重 / 口径'}</span><span>${sh.mass} kg / ${sh.cal} mm</span>${blunt ? `<span>动能 / ${pig ? '撞击速度' : '落速'}</span><span>${(0.5 * sh.mass * rg.v * rg.v / 1e6).toFixed(pig ? 0 : 1)} MJ / ${Math.round(rg.v)} m/s</span>` : ''}${pig ? `<span>动量</span><span>${(sh.mass * rg.v / 1e5).toFixed(1)}×10⁵ N·s</span>` : ''}<span>装药</span><span>${sh.fill > 0 ? sh.fill + ' kg TNT当量' : '— (无)'}</span><span>引信</span><span>${fuze}</span><span>法线化 / 跳弹角</span><span>${sh.type === 'he' ? '— (接触即爆)' : sh.type === 'fire' ? '— (一碰就碎)' : sh.type === 'pig' ? '— / 不跳弹 (斜面上沿板面抹开)' : sh.norm + '° / ' + sh.rico[0] + '-' + sh.rico[1] + '°'}</span></div>
     <div class="d">${sh.desc}</div>`;
 }
 
@@ -327,14 +378,14 @@ function updateHover() {
         <div class="r"><span>入射角 θ</span><b>${e.th.toFixed(1)}°</b></div>
         <div class="r"><span>视线厚度 LOS</span><b>${Math.round(e.los)} mm</b></div>
         ${A.shell.attack && A.shell.attack !== 'direct' ? `<div class="r"><span>弹道</span><b>${attackText(A.shell)}</b></div>` : ''}
-        <div class="r"><span>${A.shell.breach ? '需要炸穿 (法向厚度)' : A.shell.type === 'blunt' ? '需要砸穿 (视线厚度)' : '需要穿深 (含法线化/过匹配)'}</span><b style="color:#ffd9a0">${Math.round(e.req)} mm</b></div>
+        <div class="r"><span>${A.shell.breach ? '需要炸穿 (法向厚度)' : A.shell.type === 'pig' ? '需要冲穿 (法向厚度，斜面上只有法向速度起作用)' : A.shell.type === 'blunt' ? '需要砸穿 (视线厚度)' : '需要穿深 (含法线化/过匹配)'}</span><b style="color:#ffd9a0">${Math.round(e.req)} mm</b></div>
         ${e.era ? `<div class="r"><span>Relikt 反应装甲 (触发率 ${Math.round(e.era.trig * 100)}%)</span><b style="color:#ffb35a">${Math.round(e.pen0)} → ${Math.round(e.pen)} mm</b></div>` : ''}
         <div class="r"><span>${A.shell.short}${A.shell.attack && A.shell.attack !== 'direct' ? '' : ' @ ' + A.range + ' m'}${e.era ? ' (ERA 后)' : ''}</span><b style="color:#9fe3ff">${Math.round(e.pen)} mm</b></div>
         <div class="r"><span>穿透余量</span><b style="color:${margin >= 0 ? '#58d66a' : '#ff5a48'}">${margin >= 0 ? '+' : ''}${Math.round(margin)} mm</b></div>
       </div>
       <div class="bar" title="跳弹概率"><i style="width:${Math.round(e.pr * 100)}%"></i></div>
       <div class="rows" style="padding-top:0"><div class="r" style="border:0"><span>跳弹概率</span><b style="color:var(--rico)">${Math.round(e.pr * 100)}%</b></div></div>
-      <div class="verdict v-${vc}">${verdictText(e.verdict)}</div>
+      <div class="verdict v-${vc}">${A.shell.type === 'hesh' ? ({ pen: '可崩落内壁 (碎甲)', pen_rico: '可碎甲 · 可能滑开', nopen: '无法碎甲', nopen_rico: '无法碎甲 · 易滑开', rico: '极可能滑开' })[e.verdict] || verdictText(e.verdict) : A.shell.type === 'fire' ? '打不穿 — 只在外面燃烧' : verdictText(e.verdict)}</div>
       ${behind ? `<div class="behind">击穿后路径: ${behind}</div>` : ''}
       <div class="hint">${A.shell.launch === 'drop' ? '点击投放' : '点击开火'} · 进入慢动作穿透模拟</div>`;
     drawDiagram($('canvas', tip), e);
@@ -357,7 +408,7 @@ function nearHover(o, d, ray) {
   const dist = vsHullDist(p); if (dist > VS_NEAR_MAX) return false;
   H.e = { near: true, p, dist }; H.o = o; H.d = d; if (H.group) H.group.visible = false;
   const W = sh.fill, boom = W > 0, Z = dist / Math.cbrt(Math.max(W, 0.05));               // scaled distance (m / kg^1/3)
-  const fx = !boom ? '动能弹落地 — 伤不到车辆' : Z < 0.9 ? '贴身爆炸：可能炸开薄的车底 / 顶甲，冲击波伤及乘员；附件和履带大多被毁' : Z < 2.2 ? '冲击波和破片会打坏附件、观瞄和履带，薄板可能被破片击穿' : Z < 5 ? '破片会打坏外部附件和观瞄，主装甲无碍' : '较远：零星破片，基本没有毁伤';
+  const fx = sh.type === 'pig' ? (dist < 3 ? '600 MJ 砸进地面：砸出一个坑，泥土和碎肉泼向车辆，近处的附件会被打坏' : '600 MJ 砸进地面：砸出一个坑，泥土和碎肉溅向车辆') : !boom ? '动能弹落地 — 伤不到车辆' : Z < 0.9 ? '贴身爆炸：可能炸开薄的车底 / 顶甲，冲击波伤及乘员；附件和履带大多被毁' : Z < 2.2 ? '冲击波和破片会打坏附件、观瞄和履带，薄板可能被破片击穿' : Z < 5 ? '破片会打坏外部附件和观瞄，主装甲无碍' : '较远：零星破片，基本没有毁伤';
   const key = 'near|' + sh.id + '|' + Math.round(dist * 2) + '|' + VS.on;
   if (key !== H.key) {
     H.key = key;
@@ -440,7 +491,7 @@ function onReplayTick(T, rep) {
   sm.textContent = 'SLOW MOTION  ×' + (k >= 0.1 ? k.toFixed(2) : k.toExponential(1).replace('e-', 'e−'));
   REPLAY.slowmo = sm.style.display === 'block'; SFX.setSlow(REPLAY.slowmo);
   const launch = rep.shell.launch;                                 // gun report / rocket motor / the whistle of a falling bomb or lump
-  if (REPLAY.playing && !UI.firedAt && T < 0.25) { UI.firedAt = true; launch === 'rocket' ? SFX.rocket() : launch === 'drop' ? SFX.whistle() : SFX.fire(); }
+  if (REPLAY.playing && !UI.firedAt && T < 0.25) { UI.firedAt = true; launch === 'rocket' ? SFX.rocket() : launch === 'drop' ? SFX.whistle() : launch === 'drone' ? SFX.drone() : launch === 'throw' ? SFX.toss() : launch === 'none' ? 0 : SFX.fire(); }
   if (REPLAY.playing && !UI.whooshAt && T > 0.35 && T < 0.9) { UI.whooshAt = true; if (!launch) SFX.whoosh(); }
   if (T < 0.12) { UI.firedAt = false; UI.whooshAt = false; }
   const tbk = rep.turretBlow;
@@ -483,7 +534,10 @@ let _lastSfx = -1;
 function sfxFor(e, rep) {
   if (!SFX.ok()) return;
   const sh = rep && rep.shell;
-  if (sh && sh.type === 'blunt' && (e.kind === 'impact' || e.kind === 'noPen')) { if (e.kind === 'impact') SFX.crash(); return; }      // the iron lump: one huge dull blow
+  if (sh && sh.type === 'blunt' && (e.kind === 'impact' || e.kind === 'noPen')) { if (e.kind === 'impact') (sh.mass < 50 ? SFX.impact() : SFX.crash()); return; }      // the iron lump / a stone: one huge dull blow; a cannonball rings
+  if (sh && sh.type === 'fire' && e.kind === 'impact') { SFX.glass(); return; }
+  if (e.kind === 'scab') { SFX.pen(); return; }
+  if (sh && sh.type === 'pig' && (e.kind === 'impact' || e.kind === 'noPen' || e.kind === 'era')) { if (e.kind === 'impact') SFX.splat(); else if (e.kind === 'era') SFX.era(); return; }      // the pig: one colossal wet blow
   if (sh && e.kind === 'burst' && sh.fill >= 50) { SFX.megaBoom(Math.min(1, Math.cbrt(sh.fill / 476))); return; }                  // the heavy bombs
   if (sh && e.kind === 'burst' && sh.fill >= 20) { SFX.detonate(); return; }                                                         // an aircraft bomb going off
   if (e.kind === 'throw') { if (e.thud !== false) SFX.land(); return; }                                                                                   // the hull crashing down
@@ -538,7 +592,7 @@ function initUI() {
   for (const G of SH_GROUPS) tabs.appendChild(h('button', { 'data-g': G.g, onclick: () => showShellGroup(G.g) }, G.cn, h('small', {}, SHELLS.filter(s => shGroup(s) === G.g).length)));
   for (const G of SH_GROUPS) SHELLS.forEach((sh, i) => {
     if (shGroup(sh) !== G.g) return;
-    const sub = sh.type === 'blunt' || sh.cat === '航弹' ? sh.mass + ' kg' : sh.cal + ' mm';
+    const sub = sh.type === 'blunt' || sh.type === 'pig' || sh.type === 'fire' || sh.cat === '航弹' || sh.cat === '无人机' || sh.cat === '地雷' ? sh.mass + ' kg' : sh.cal + ' mm';
     sc.appendChild(h('div', { class: 'card' + (sh === APP.shell ? ' on' : ''), 'data-i': i, 'data-g': G.g, title: sh.cn + ' · ' + attackText(sh), onclick: () => selectShell(i) }, h('span', { class: 'k' }, shKey(i)), h('div', { class: 'ic', html: shellIcon(sh) }), h('div', { class: 'nm' }, sh.short), h('div', { class: 'cal' }, sub)));
   });
   showShellGroup(shGroup(APP.shell));
@@ -571,7 +625,11 @@ function initUI() {
   }));
   $$('#modes button').forEach(b => b.addEventListener('click', () => setMode(b.dataset.mode)));
   $('#btnHelp').addEventListener('click', () => $('#help').classList.add('on')); $('#helpClose').addEventListener('click', () => $('#help').classList.remove('on'));
-  $('#btnSnd').addEventListener('click', () => { SFX.on = !SFX.on; $('#btnSnd').textContent = '音效 ' + (SFX.on ? '开' : '关'); SFX.init(); });
+  $('#btnSnd').addEventListener('click', () => { SFX.on = !SFX.on; SFX.init(); SFX.apply(); volUI(); });
+  const sVol = $('#sVol'); SFX.vol = volLoad(); volUI();
+  sVol.addEventListener('input', () => setVolume(sVol.value / 100));
+  sVol.addEventListener('pointerdown', () => { UI.volPtr = true; });
+  sVol.addEventListener('change', () => { setVolume(sVol.value / 100, true); if (UI.volPtr) sVol.blur(); UI.volPtr = false; });      // after a drag the arrow keys go back to the replay
   $('#btnClear').addEventListener('click', afRepair);
   $('#btnRepair').addEventListener('click', afRepair);
   $('#rpAfter').addEventListener('click', showAftermath);
@@ -604,7 +662,10 @@ function initUI() {
   window.addEventListener('keydown', e => {
     if (e.target && /INPUT|SELECT|TEXTAREA/.test(e.target.tagName) && e.key.length === 1 && !/[ ]/.test(e.key)) { }
     const k = e.key;
-    if (e.shiftKey && /^Digit[1-6]$/.test(e.code || '')) { selectShell(7 + +e.code.slice(5)); return; }     // Shift+1-6: missiles, rockets, the bombs, the iron lump
+    if (e.target && e.target.id === 'sVol' && /^(Arrow|Page|Home|End)/.test(k)) return;      // the focused volume slider uses these itself
+    if ((k === '-' || k === '_' || k === '=' || k === '+') && !e.ctrlKey && !e.metaKey && !e.altKey) { setVolume(Math.round(SFX.vol * 10 + (k === '-' || k === '_' ? -1 : 1)) / 10, true); volHint(); return; }      // (Ctrl +/- stay the browser's zoom)
+    if (e.shiftKey && /^Digit[0-9]$/.test(e.code || '')) { const d = +e.code.slice(5); selectShell(d === 0 ? 17 : 7 + d); return; }     // Shift+1-9, 0: the rounds after the first 8
+    if (k === '[' || k === ']') { const n = SHELLS.length, i = SHELLS.indexOf(APP.shell); selectShell(((i + (k === ']' ? 1 : -1)) % n + n) % n); return; }     // step through all of them
     if (k >= '1' && k <= '8') { selectShell(+k - 1); return; }
     switch (k) {
       case 'x': case 'X': if (!REPLAY.active || REPLAY.aftermath) setMode(APP.mode === 'xray' ? 'exterior' : 'xray'); break;
@@ -617,7 +678,7 @@ function initUI() {
       case 'c': case 'C': if (REPLAY.active) toggleCamMode(); break;
       case 'Escape': if ($('#help').classList.contains('on')) $('#help').classList.remove('on'); else if (REPLAY.active) closeReplayUI(); break;
       case 'f': case 'F': if (REPLAY.active) { if (HOVER.lastShot) fireShot(HOVER.lastShot.o, HOVER.lastShot.d); } else if (HOVER.e) fireShot(HOVER.o, HOVER.d); break;
-      case 'm': case 'M': $('#btnSnd').click(); break;
+      case 'm': case 'M': $('#btnSnd').click(); volHint(); break;
       case '?': case 'h': case 'H': $('#help').classList.toggle('on'); break;
     }
   });

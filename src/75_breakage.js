@@ -34,6 +34,7 @@ const BR_KIND = {
   chain:  { zGone: 0, zBend: 1, push: 0, fold: 0, foldL: 1, tilt: 0, sag: 0, steel: 0, hole: 1, n: [1, 1], v: 0, stub: 0 }                                      // the track as a whole: free ends hang down
 };
 const BR_FRAG = { sheet: 1, box: 1, tube: 0.8, rubber: 0.7, fabric: 1, era: 0.5 };                                        // kinds whose skin is riddled by the splinters of an exploding shell
+const BR_BURN = { rubber: 1, fabric: 1, net: 1, rope: 1 };                     // what a petrol fire chars and holes (the Molotov: 'burn' blasts); steel it leaves alone
 const BR_ERA_KG = 0.45;                                         // explosive effect of one reactive tile on its surroundings (kg TNT)
 const BR_MERGE = 0.15;                                          // events on one attachment closer than this (display s) are one stage
 const BR = { atts: new Map(), mats: new Map(), bk: { groups: new Map(), todo: [], dirty: false, except: null }, seq: 0, off: false, hooked: false, touched: new Set(), wrecked: new Set(), wreckedAtt: new Set(), reps: new Set(), stat: { built: 0, ms: 0, tris: 0 } };
@@ -352,7 +353,7 @@ function brPlanShot(rep, blasts) {
   const out = rep.brk = { stages: [], T1: 0, eraLeft: 0 }; if (BR.off || !BR.atts.size) return out;
   if (!rep.out.firstHit && !(rep.era || []).length && !rep.near) brGlance(rep, blasts || (blasts = []));          // (a near miss already knows it reached the ground with nothing in the way)
   const rng = new RNG((rep.seed ^ 0x51ed270b) >>> 0), ops = [], fired = new Map();
-  for (const b of blasts || []) if (b.W > 0.02) ops.push({ T: b.T, p: b.pos.clone(), w: Math.cbrt(b.W), W: b.W, ext: b.ext !== false, era: null, vent: !!b.vent, frag: !b.vent && (rep.shell.type === 'he' || rep.shell.type === 'ap') && b.ext !== false && b.W > 0.3 });     // vent: the gas of the bustle cook-off, under the blow-off panels (no splinters, not screened by the roof it escapes through)
+  for (const b of blasts || []) if (b.W > 0.02) ops.push({ T: b.T, p: b.pos.clone(), w: Math.cbrt(b.W), W: b.W, ext: b.ext !== false, era: null, vent: !!b.vent, burn: !!b.burn, frag: !b.vent && (rep.shell.type === 'he' || rep.shell.type === 'ap' || rep.shell.type === 'hesh') && b.ext !== false && b.W > 0.3 });     // vent: the gas of the bustle cook-off, under the blow-off panels (no splinters, not screened by the roof it escapes through)
   for (const x of rep.era || []) {
     const S = TANK.solidById[x.id]; if (!S || !S.eraM) continue; S.partObj.updateWorldMatrix(true, false);
     const p = new Vector3(0, 0, S.eraSize[2] * 0.4).applyMatrix4(S.eraM).applyMatrix4(S.partObj.matrixWorld);
@@ -373,7 +374,7 @@ function brPlanShot(rep, blasts) {
       // - reactive cassettes (bolted steel boxes) are ripped off from ~0.8 W^1/3 (FAB-1000 ~6.4 m, FAB-250 ~3.6 m) instead of the 0.24 W^1/3 a shell needs;
       // - the other fittings (sights, boxes, lamps, antennas, the net ...) from up to twice their shell distance (FAB-1000 x2, FAB-250 x1.5);
       // - heavy steel (see heavyK) levels off above ~200 kg at x5 - a FAB-1000 used to "blow away" every track link within 10 m.  Shells keep x1 (below ~5 kg).
-      if (op.era === a.id) continue; const opw = heavyK && op.W > 5 ? op.w * Math.min(5, Math.pow(op.W / 5, 0.45)) : a.kind === 'era' && op.W > 5 ? op.w * (1 + 2.4 * smoothstep(5, 120, op.W)) : op.W > 5 ? op.w * (1 + smoothstep(5, 200, op.W)) : op.w;
+      if (op.era === a.id || (op.burn && !BR_BURN[a.kind])) continue; const opw = heavyK && op.W > 5 ? op.w * Math.min(5, Math.pow(op.W / 5, 0.45)) : a.kind === 'era' && op.W > 5 ? op.w * (1 + 2.4 * smoothstep(5, 120, op.W)) : op.W > 5 ? op.w * (1 + smoothstep(5, 200, op.W)) : op.w;
       const c = op.p.clone().applyMatrix4(inv), reach = a.K.zBend * opw * (1 + 0.1 * a.lvl); if (a.box.distanceToPoint(c) > Math.max(reach, op.frag && BR_FRAG[a.kind] ? 2.4 : 0)) continue;
       let dm = 1e9, im = 0; for (let i = 0; i < a.nS; i++) { const d = Math.hypot(a.S[i * 3] - c.x, a.S[i * 3 + 1] - c.y, a.S[i * 3 + 2] - c.z); if (d < dm) { dm = d; im = i; } }
       const fragR = op.frag && BR_FRAG[a.kind] ? 2.4 : 0; if (dm > Math.max(reach, fragR)) continue;
