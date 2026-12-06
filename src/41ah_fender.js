@@ -1,6 +1,7 @@
 'use strict';
 /* ============================================================================
-   41ah_fender.js : front fender boxes (detail), fender strips, left snorkel tube, front stowage boxes   [OWNER: hull builder]
+   41ah_fender.js : front fender boxes (detail), fender strips, front stowage boxes   [OWNER: hull builder]
+   (the long timber on the left side is the unditching log on the skirts: 41b_gear_build.js grLogDetails)
    (SPEC_HULL B3 / E2; photos 2396, 2397, 2610, 2612, f34l_mod2020, a20_065)
    ============================================================================ */
 
@@ -118,32 +119,6 @@ function hlBuildFenders(b) {
     /* attachments that are nothing but plates: track guard under the sponson, closing plates at the rear end of the sponson */
     attDef('hl_spfl' + sd, { cn: (sg > 0 ? '左' : '右') + '履带上方挡泥板', kind: 'sheet', solids: ['hl_spfl_' + sd] });
     attDef('hl_rcap' + sd, { cn: (sg > 0 ? '左' : '右') + '后翼子板封板', kind: 'sheet', solids: ['hl_rear_sp' + sd, 'hl_rear_sq' + sd] });
-  }
-
-  /* --- LEFT fender: long OPVT snorkel / fording-pipe case, 2 sections + 3 clamps (photo 2397) --- */
-  {
-    const x = 1.565, y = 1.47, r = 0.135;            // 0.03 inboard (turret net clearance, review O8)
-    const sec = (z0, z1, cap0, cap1) => {
-      const L = z0 - z1, g = new CylinderGeometry(r, r, L, 28, 1, true);
-      b.add(hlMat('mtSleeve', 'paint'), g, M4(x, y, (z0 + z1) / 2, PI / 2, 0, 0));
-      for (const [z, sgn, cap] of [[z0, 1, cap0], [z1, -1, cap1]]) {
-        b.add('paint', new CylinderGeometry(r + 0.012, r + 0.012, 0.03, 28), M4(x, y, z - sgn * 0.015, PI / 2, 0, 0));
-        if (cap) b.add('paint', lathe([[0, 0], [r + 0.004, 0.0], [r - 0.01, 0.012], [r * 0.6, 0.022], [0, 0.025]], 28), M4(x, y, z, sgn * PI / 2, 0, 0));
-      }
-    };
-    b.tag('hl_snork1', { cn: '潜渡通气管箱(前段)', kind: 'tube' }); sec(2.36, 1.11, true, false);
-    b.tag('hl_snork2', { cn: '潜渡通气管箱(后段)', kind: 'tube' }); sec(1.09, -0.76, false, true);                      // the coupling stays on the rear section and closes its front end
-    b.add('paint', new CylinderGeometry(r + 0.02, r + 0.02, 0.05, 28), M4(x, y, 1.10, PI / 2, 0, 0));                 // joint coupling
-    for (let i = 0; i < 8; i++) { const a = i / 8 * TAU; hlBolt(b, V(x + Math.cos(a) * (r + 0.02), y + Math.sin(a) * (r + 0.02), 1.10), V(Math.cos(a), Math.sin(a), 0), 0.007, 0.006); }
-    for (const z of [2.10, 0.55, -0.50]) {                                                                              // clamp straps + cradles
-      const no = z > 1 ? 1 : z > 0 ? 2 : 3; b.tag('hl_snorkC' + no, { cn: '通气管箱卡箍 ' + no, kind: 'sheet', mount: [[x, z > 1.62 ? hlFendTopY(z) : HL.Y_STRIP, z, 0.14]] });
-      b.add('paint', new TorusGeometry(r + 0.006, 0.008, 5, 28), M4(x, y, z));
-      const yb = z > 1.62 ? hlFendTopY(z) : HL.Y_STRIP;
-      dBox(b, 'paint', 0.20, y - r - yb + 0.02, 0.05, x, (y - r + yb) / 2, z);
-      dBox(b, 'paint', 0.24, 0.012, 0.09, x, yb + 0.006, z);
-      dBox(b, 'darkSteel', 0.03, 0.04, 0.03, x - r - 0.012, y, z);
-    }
-    b.tag();
   }
 
   /* --- front stowage boxes beside the glacis (L: 2-strap lidded box, R: 3-lid box), base follows the fender slope --- */

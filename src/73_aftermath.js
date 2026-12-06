@@ -15,6 +15,8 @@ const AF_KIND = { hole: 'entry', exit: 'exit', dent: 'dent', gouge: 'gouge', sco
 const AF_BORE = { apcbc: 100, apds: 105, apfsds120: 120, apfsds125: 125, heat: 120, tandem: 152, he: 125, ac30: 30, javelin: 127, rpg7: 105, grad: 122, fab250: 325, iron: 380 };   // body diameter (mm) per round id; SHELLS[].cal is the penetrator for the sub-calibre rounds
 /** the kind of round the marks / real holes are drawn for: the iron lump makes the jagged full-bore holes and dents of a blunt AP shot */
 function shLook(sh) { return sh.look || sh.type; }
+/** diameter (mm) of the body that actually goes through the plate, when it is not the round's calibre: the rod / core of the sub-calibre rounds, the contact diameter of the blunt lump */
+function afCore(sh) { return sh.type === 'apfsds' || sh.type === 'apds' ? sh.cal : sh.type === 'blunt' ? sh.blunt.D * 1000 : 0; }
 const AFTER = { active: false, rep: null, clock: 0, emitters: [], marks: [], fx: null, rng: new RNG(20261202), wind: new Vector3(0.30, 0, 0.10), lightI: 0, burn: 0, cardT: 0 };
 const _afP = new Vector3(), _afN = new Vector3(), _afA = new Vector3(), _afC = new Vector3(), _afV = new Vector3();
 
@@ -108,7 +110,7 @@ function afBuildMarks(rep) {
   // 0) real holes and craters in the plates (74_damage_geo.js); the decals on those plates are draped over the new triangles
   let dg = null; try { dg = dgPlanShot(rep); } catch (err) { console.warn('dgPlanShot failed:', err && err.message); }
   // 1) the simulator's surface marks (entry / exit holes, dents, gouges, scorch)
-  const bore = AF_BORE[sh.id] || sh.cal, core = sh.type === 'apfsds' || sh.type === 'apds' ? sh.cal : 0;     // caliber = gun bore, core = penetrator diameter of the sub-calibre rounds
+  const bore = AF_BORE[sh.id] || sh.cal, core = afCore(sh);     // caliber = gun bore, core = penetrator diameter of the sub-calibre rounds / the blunt lump
   for (let di = 0; di < rep.decals.length; di++) {
     const d = rep.decals[di];
     const kind = AF_KIND[d.kind]; if (!kind || d.inner) continue;

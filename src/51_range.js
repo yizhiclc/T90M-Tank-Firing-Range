@@ -192,9 +192,9 @@ function buildRange(scene, renderer) {
     { const u = top.geometry.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, (u.getX(i) - 0.5) * 2 * R / 4 + 0.5, (u.getY(i) - 0.5) * 2 * R / 4 + 0.5); }   // 4 m joint grid, centred
     top.receiveShadow = true; G.add(top);
     const side = new Mesh(new CylinderGeometry(R, R + 0.12, 0.12, 72, 1, true), MAT.rgPad); side.position.y = 0.06; side.receiveShadow = true; G.add(side);
-    const paint = new MeshStandardMaterial({ color: 0xd8d2bf, roughness: 0.8, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    const paint = new MeshStandardMaterial({ color: 0xd8d2bf, roughness: 0.8, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }); vsPatchGround(paint);   // painted marks open in a crater too
     const ring = new Mesh(new RingGeometry(R - 0.42, R - 0.3, 96), paint); ring.rotation.x = -PI / 2; ring.position.y = 0.121; G.add(ring);
-    const yel = new MeshStandardMaterial({ color: 0xc89a22, roughness: 0.8, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    const yel = new MeshStandardMaterial({ color: 0xc89a22, roughness: 0.8, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }); vsPatchGround(yel);
     for (const s of [-1, 1]) { const ch = new Mesh(new PlaneGeometry(0.18, 1.3), yel); ch.rotation.set(-PI / 2, 0, s * 0.55); ch.position.set(s * 0.42, 0.121, R - 1.05); G.add(ch); }   // chevron: downrange
   }
 

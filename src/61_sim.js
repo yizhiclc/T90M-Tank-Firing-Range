@@ -204,17 +204,31 @@ function simulateShot(P) {
     }
   }
   /** the plates around a burst, each at its point nearest to it: rays in every direction (Fibonacci sphere), the first plate on each (skirts, wheels, track and
-      reactive tiles hardly screen a blast from the plate behind them).  keep(S) filters.  [{ S, h, d }] nearest first */
+      reactive tiles hardly screen a blast from the plate behind them, nor do the housings of the roof equipment - cupola, sights, RWS: their solids have no
+      mesh of their own, and a bomb going off on the cupola used to reach no roof plate at all).  keep(S) filters.  [{ S, h, d }] nearest first */
   function plateFan(pos, Rmax, n, keep) {
     const near = new Map();
     for (let i = 0; i < n; i++) {
       const y = 1 - 2 * (i + 0.5) / n, rr = Math.sqrt(1 - y * y), a = i * 2.39996323, d = new Vector3(Math.cos(a) * rr, y, Math.sin(a) * rr);
-      const h = collectHits(pos, d, Rmax, true).find(q => !q.solid.era && q.solid.kind !== 'soft'); if (!h) continue;
+      const h = collectHits(pos, d, Rmax, true).find(q => !q.solid.era && q.solid.kind !== 'soft' && !q.solid.noVisual && !q.solid.disabled); if (!h) continue;
       const S = h.solid; if (S.disabled || !S.mesh || !keep(S)) continue;
       const cur = near.get(S.id); if (!cur || h.t0 < cur.h.t0) near.set(S.id, { S, h, d });
     }
     return [...near.values()].sort((p, q) => p.h.t0 - q.h.t0);
   }
+  /** distance from a point to the nearest main armour of the hull / turret (skirts, tiles and fittings left out): per convex plate the larger of its
+      box distance and its farthest face plane - both lower bounds, close to exact beside the big flat plates (a ray fan missed the hull from 8 m away) */
+  const nearestArmour = (pos) => {
+    const loc = {}; let best = 1e9;
+    for (const S of TANK.solids) {
+      if (S.disabled || S.era || S.kind !== 'armor' || S.noVisual || S.tNom < 20 || (S.part !== 'hull' && S.part !== 'turret')) continue;
+      const db = S.wbounds ? S.wbounds.distanceToPoint(pos) : 0; if (db >= best) continue;
+      const p = loc[S.part] || (loc[S.part] = S.partObj.worldToLocal(pos.clone()));
+      let m = -1e9; for (const pl of S.planes) { const d = pl.n.dot(p) - pl.d; if (d > m) m = d; }
+      best = Math.min(best, Math.max(m, db, 0));
+    }
+    return best;
+  };
   const gonePlate = (S) => L.dmg.some(x => x.S === S && x.kind === 'gone');
   const tornAt = (S, p, R) => L.dmg.some(x => x.S === S && x.kind === 'pen' && x.pIn.distanceTo(p) < Math.max(R, (x.rHole || 0) + 0.05));
   /** a burst on / close to the armour (outside or inside) tears open every plate it can breach, where the plate is nearest to it.  The hole is as large as the
@@ -361,10 +375,26 @@ function simulateShot(P) {
     }
     if (!inside && fillKg >= 5) {
       // a rocket or a bomb close outside: the shock rings through the whole hull - concussion for the crew even behind armour that holds
-      // (scaled distance Z = r / W^1/3: up to 75 hp - a bad concussion - inside Z 0.45, nothing beyond Z 1.4; a FAB-250 at 2.5 m from the side wounds the nearest man;
-      //  the longer pulse of a heavier charge does more at the same Z: x(1 + 0.6 log10(W/100)) above 100 kg)
-      const kc = 75 * (1 + 0.6 * Math.max(0, Math.log10(fillKg / 100)));
-      for (const m of TANK.modules) if (m.type === 'crew' && !m.gone) { const c = kc * (1 - smoothstep(0.45, 1.4, pos.distanceTo(m.center) / Math.cbrt(fillKg))); if (c > 4) hurtCrew(m, c, tau + 2e-6, pos); }
+      // (1) by the man's own scaled distance Z = r / W^1/3: up to 75 hp - a bad concussion - inside Z 0.45, nothing beyond Z 1.4; the longer pulse of a heavier
+      //     charge does more at the same Z: x(1 + 0.6 log10(W/100)) above 100 kg;
+      // (2) a heavy charge (from ~50 kg) close to the vehicle loads a whole hull side / the roof at once: the hull is slammed sideways or down within
+      //     milliseconds and the walls flex in, so EVERY man inside takes the blow (whole-body acceleration, head and chest against the fittings) - by the
+      //     scaled distance of the burst from the NEAREST ARMOUR, not from the man, and growing with the side-on impulse (~W^1/3 at the same Z).
+      //     476 kg (FAB-1000): the crew is put out of action up to ~6 m (Z 0.77), badly hurt to ~8 m; 100 kg (FAB-250): ~66 hp up to ~3.5 m - badly hurt.
+      const k = Math.cbrt(fillKg), kc = 75 * (1 + 0.6 * Math.max(0, Math.log10(fillKg / 100)));
+      const kh = fillKg >= 30 ? 112 * Math.cbrt(fillKg / 476) * smoothstep(30, 90, fillKg) * (1 - smoothstep(0.65, 1.4, nearestArmour(pos) / k)) : 0;
+      for (const m of TANK.modules) if (m.type === 'crew' && !m.gone) { const c = Math.max(kc * (1 - smoothstep(0.45, 1.4, pos.distanceTo(m.center) / k)), kh); if (c > 4) hurtCrew(m, c, tau + 2e-6, pos); }
+    }
+    if (!inside && fillKg >= 50) {
+      // the fireball of a heavy charge blackens everything it washes over, not only the plate it went off on (each mark is drawn on its own plate)
+      let nS = 0; const k = Math.cbrt(fillKg);
+      for (const { S, h, d } of plateFan(pos, 0.5 * k, 140, (S) => S.part !== 'gun' && S.tNom >= 4)) {
+        if (nS >= 9 || h.t0 < 0.15) continue;
+        const f = 1 - h.t0 / (0.5 * k), pS = pos.clone().addScaledVector(d, h.t0), nS0 = h.nIn ? h.nIn.clone() : d.clone().negate();
+        const sv = [curPart, curPlate, curInc]; curPart = S.part; curPlate = S; curInc = 0;
+        decal(tau + 2e-6 + nS * 1e-7, 'scorch', pS, nS0, clamp(0.6 * k * f, 0.5, 3.2)); nS++;
+        [curPart, curPlate, curInc] = sv;
+      }
     }
     if (!inside && fillKg >= 1.5) blastDeform(pos, fillKg, tau);      // (plate mechanics decide: a 125 mm HE shell dents a 40 mm roof ~1 cm, does nothing to 80 mm)
     if (inside && fillKg >= 20) blastBulge(pos, fillKg, tau);

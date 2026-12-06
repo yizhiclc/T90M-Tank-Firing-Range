@@ -369,7 +369,11 @@ function brPlanShot(rep, blasts) {
     // a rocket or a bomb wrecks the running gear from much farther than the cube-root rule says (a FAB-250 breaks the track ~3 m away, a 125 mm HE shell at ~0.3 m)
     const heavyK = a.kind === 'link' || a.kind === 'wheel' || a.kind === 'heavy' || a.id.startsWith('gr_tyre_');
     for (const op of ops) {
-      if (op.era === a.id) continue; const opw = heavyK && op.W > 5 ? op.w * Math.pow(op.W / 5, 0.45) : op.w;
+      // A heavy charge's pulse is many times longer than a shell's at the same scaled distance, so it wrecks things from further out than the cube-root rule:
+      // - reactive cassettes (bolted steel boxes) are ripped off from ~0.8 W^1/3 (FAB-1000 ~6.4 m, FAB-250 ~3.6 m) instead of the 0.24 W^1/3 a shell needs;
+      // - the other fittings (sights, boxes, lamps, antennas, the net ...) from up to twice their shell distance (FAB-1000 x2, FAB-250 x1.5);
+      // - heavy steel (see heavyK) levels off above ~200 kg at x5 - a FAB-1000 used to "blow away" every track link within 10 m.  Shells keep x1 (below ~5 kg).
+      if (op.era === a.id) continue; const opw = heavyK && op.W > 5 ? op.w * Math.min(5, Math.pow(op.W / 5, 0.45)) : a.kind === 'era' && op.W > 5 ? op.w * (1 + 2.4 * smoothstep(5, 120, op.W)) : op.W > 5 ? op.w * (1 + smoothstep(5, 200, op.W)) : op.w;
       const c = op.p.clone().applyMatrix4(inv), reach = a.K.zBend * opw * (1 + 0.1 * a.lvl); if (a.box.distanceToPoint(c) > Math.max(reach, op.frag && BR_FRAG[a.kind] ? 2.4 : 0)) continue;
       let dm = 1e9, im = 0; for (let i = 0; i < a.nS; i++) { const d = Math.hypot(a.S[i * 3] - c.x, a.S[i * 3 + 1] - c.y, a.S[i * 3 + 2] - c.z); if (d < dm) { dm = d; im = i; } }
       const fragR = op.frag && BR_FRAG[a.kind] ? 2.4 : 0; if (dm > Math.max(reach, fragR)) continue;
@@ -379,8 +383,11 @@ function brPlanShot(rep, blasts) {
         const n = Math.min(Math.round(BR_FRAG[a.kind] * a.area * rng.range(3, 9) / Math.max(0.35, dm * dm)), 7, 72 - nFrag); nFrag += Math.max(0, n);
         for (let q = 0; q < n; q++) { const i = Math.floor(rng.next() * a.nS), p = new Vector3(a.S[i * 3], a.S[i * 3 + 1], a.S[i * 3 + 2]), d = p.clone().sub(c).normalize(); if (p.distanceTo(c) < reach * 0.3) continue; ev.push({ T: op.T + 0.01, h: { o: p.addScaledVector(d, -0.03), d, len: 0.06, r: rng.range(0.0045, 0.010), big: false, jet: false, dg: false, frag: true } }); }
       }
-      const f = op.vent ? brVentF(op.p, at(im)) : bl === 3 ? (op.ext ? 0.36 : 0) : bl === 2 ? 0.66 : bl === 1 ? 0.86 : 1; if (dm > reach * f || !f) continue;
-      ev.push({ T: op.T + dm * 0.02, b: { p: c, w: opw * f * rng.range(0.92, 1.08) } });
+      // the hull's shadow: a shell's blast is screened by the armour between it and the fitting; the wave of a heavy charge is metres long and wraps round
+      // the whole vehicle, so the shadow fades out from ~30 to ~400 kg (a FAB-1000 on the turret front used to leave everything behind the turret untouched)
+      const sB = smoothstep(30, 400, op.W || 0);
+      const f = op.vent ? brVentF(op.p, at(im)) : bl === 3 ? (op.ext ? lerp(0.36, 0.8, sB) : 0) : bl === 2 ? lerp(0.66, 0.9, sB) : bl === 1 ? lerp(0.86, 0.96, sB) : 1; if (dm > reach * f || !f) continue;
+      ev.push({ T: op.T + dm * 0.02, b: { p: c, w: opw * f * rng.range(0.92, 1.08), W: op.W || 0 } });
     }
     for (const s of pl) {
       const o = s.a.clone().applyMatrix4(inv), d = s.d.clone().transformDirection(inv), h = brRayAtt(a, o, d, s.len, s.r); if (!h) continue;
@@ -396,7 +403,9 @@ function brPlanShot(rep, blasts) {
     let lvl = a.lvl, st = null;
     const close = () => {
       if (!st) return;
-      if (st.fire) { st.lvl = 3; st.kmax = 3; } else { const q = brLevel(a, st.blasts, st.hits.filter(h => !h.dg || a.kind === 'optic'), lvl); st.lvl = q.lvl; st.kmax = q.kmax; if (!q.raw || (q.raw < lvl && !st.hits.length && q.kmax < 0.75)) { st = null; return; } if (a.kind !== 'optic' && st.hits.length && st.hits.every(h => h.dg) && q.kmax < 0.45) { st = null; return; } }
+      if (st.fire) { st.lvl = 3; st.kmax = 3; } else { const q = brLevel(a, st.blasts, st.hits.filter(h => !h.dg || a.kind === 'optic'), lvl); st.lvl = q.lvl; st.kmax = q.kmax; if (!q.raw || (q.raw < lvl && !st.hits.length && q.kmax < 0.75)) { st = null; return; } if (a.kind !== 'optic' && st.hits.length && st.hits.every(h => h.dg) && q.kmax < 0.45) { st = null; return; }
+        // right at a heavy charge (from 50 kg) the detonation shock itself sets the cassette's explosive off: it explodes instead of just tearing away
+        if (a.era && q.kmax > 2.5 && st.blasts.some(b => b.W >= 50)) { st.fire = true; st.lvl = 3; st.kmax = 3; } }
       for (const h of st.hits) h.dg = false;                    // the wreck replaces the drawn fitting, so it carries the shot holes itself (the bores of 74_damage_geo.js switch off with it)
       list.push(st); lvl = st.lvl; st = null;
     };
@@ -414,8 +423,15 @@ function brPlanShot(rep, blasts) {
   }
   if (rep.turretBlow) brShake(rep, list, rng);
   brGone(rep, list, invP);
-  brFalling(rep, list); brTrackGap(rep, list);
-  const CAP = (rep.shell.fill || 0) >= 200 ? 112 : 64;           // a 1000-kg bomb sweeps the whole vehicle
+  brFalling(rep, list);
+  // a heavy charge beside the running gear tears the track open over a few metres, it does not blow every link away: the 16 links nearest to the
+  // burst per side go (the gap), the rest are bent and stay on - otherwise ~190 link stages crowded every fitting out of the cap below
+  for (const sd of ['L', 'R']) {
+    const gone = list.filter(s => s.att.kind === 'link' && s.att.side === sd && s.lvl >= 3 && !s.fall).sort((p, q) => (q.kmax || 0) - (p.kmax || 0));
+    for (const s of gone.slice(16)) { s.lvl = 2; }
+  }
+  brTrackGap(rep, list);
+  const CAP = (rep.shell.fill || 0) >= 200 ? 150 : 64;           // a 1000-kg bomb sweeps the whole vehicle
   if (list.length > CAP) {                                      // too much at once: keep what matters most - a broken track (its gap links and hanging ends) always
     const imp = (s) => s.att.kind === 'chain' ? 1e9 : s.lvl * 2 + (s.fire ? 9 : 0) + (s.kmax || 0) + (s.att.size || 0) + (s.att.kind === 'link' && s.lvl >= 3 ? 6 : 0);
     list = list.sort((p, q) => imp(q) - imp(p)).slice(0, CAP);

@@ -8,7 +8,7 @@ re-saved as JPEG, max 1600 px wide (a few are smaller because the Commons origin
 means the vehicle's LEFT side is visible; nose to the image-right means the RIGHT side is visible. In front views the vehicle's left is on the right of the picture.
 
 **Variants.** Only photos labelled *T-90M* show the correct vehicle. Notes on what changes between the T-90M photo sets:
-* *Army-2022 vehicle (files `*a22*`)* - upper-glacis stepped louvre field painted hull green (bare "louvre" look), turret net, two transverse fuel barrels + hanging slat screen at the stern, a third barrel on the left rear deck, right-front lidded box, long snorkel tube on the left fender. A "FORUM ARMY" sticker on the glacis is an event decal (ignore).
+* *Army-2022 vehicle (files `*a22*`)* - upper-glacis stepped louvre field painted hull green (bare "louvre" look), turret net, two transverse fuel barrels + hanging slat screen at the stern, a third barrel on the left rear deck, right-front lidded box, long painted unditching log on the left skirts. A "FORUM ARMY" sticker on the glacis is an event decal (ignore).
 * *Army-2021 vehicle (files `*cc0_*`, T-90M_01..23)* - the same glacis field with sand-textured covers; ERA blocks on the turret roof/cheeks; same hull; stern barrels fitted.
 * *Army-2020 (files `*a20*`) / MoD 2020 / 2023 / Zapad-2017 photos* - serial or pre-series vehicles, same hull (Zapad-2017: no stern barrels, like the blueprint).
 * T-90SM/T-90MS and T-90A images are included **only** for the running gear / lower hull / skirt and fender cross-checks (same hull family: wheels, sprocket, track, wheel pitch), never for ERA or turret.

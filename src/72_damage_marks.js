@@ -576,18 +576,24 @@ function dmLayerMat(set, order, nScale, env) {
   m.onBeforeCompile = mtPatchBore; m.customProgramCacheKey = () => 'dmBore1';        // the decal does not paint over a real shot hole (74_damage_geo.js)
   return m;
 }
-function dmHoleDia(shell, cal, core) {     // metres, already exaggerated for readability (physical character x ~1.6); core = penetrator diameter (mm) if known
-  if (core > 0 && shell === 'apfsds') return clamp(core * .0022, .024, .095);         // a long rod's crater in RHA is ~2 rod diameters across at 1.6-1.8 km/s
-
-  if (core > 0 && shell === 'apds') return clamp(core * .0021, .04, .11);
+/** the entrance hole as painted on a flat mark (metres); the real hole in a plate (74 dgRadii) is 1.19 x this.  Sized from the PENETRATOR (core = its diameter in mm: the rod / core
+ *  of the sub-calibre rounds, the contact diameter of the iron lump; cal = body / charge diameter).  Real hole on a thick plate: long rod 1.7 rod diameters (the eroding head flows out
+ *  sideways and opens a crater wider than the rod at 1.4-1.75 km/s), APDS core 1.5 d, full-calibre AP and the blunt lump 1.07 d (they plug out a disc of their own diameter - a body
+ *  never goes through a hole smaller than itself), shaped-charge jet ~0.5 of the charge diameter. */
+function dmHoleDia(shell, cal, core) {
+  if (core > 0 && shell === 'apfsds') return clamp(core * .00143, .012, .095);
+  if (core > 0 && shell === 'apds') return clamp(core * .00127, .02, .11);
   switch (shell) {
     case 'apfsds': return clamp(cal * .00062, .03, .095);
     case 'apds': return clamp(cal * .00075, .04, .11);
     case 'heat': return clamp(cal * .00042, .034, .062);
     case 'he': return clamp(cal * .0011, .09, .17);
-    default: return clamp(cal * .00112, .045, .17);
+    default: return clamp((core || cal) * .0009, .045, .45);
   }
 }
+/** exit hole / painted entrance hole of a perforation (thick plate): the rod's rear-face breakout 1.45 x its entrance, full-calibre AP's petals 1.3 x, the blunt lump's sheared-out plug
+ *  1.12 x (core > 0), the jet 1.26 x */
+function dmExitK(shell, core) { return shell === 'heat' ? 1.5 : shell === 'ap' ? (core > 0 ? 1.33 : 1.54) : shell === 'he' ? 2.1 : 1.72; }
 /** Bend a finished (flat) mark onto a surface of revolution (gun barrel, fuel drum, cupola ...).  spec.surf = { c, u, rAt } in the part frame: a point on the axis, the unit axis and the
  *  radius as a function of the axial coordinate s (metres from c along u).  The mark touches the surface at spec.pos; every vertex keeps its circumferential offset (as arc length), its
  *  axial offset and its height above the surface, so halos and soot wrap around the tube instead of hanging in the air, the 3-D lips and petals follow the curvature and a mark on
@@ -729,18 +735,18 @@ function makeDamageMark(spec) {
     if (kind === 'entry' && !he) {
       dia = dmHoleDia(shell, cal, pen);
       if (shell === 'heat') { look = 'enHeat'; lipH = .10; }
-      else if (thin) { look = 'enThin'; dia *= (shell === 'ap' ? 1.2 : 1.7); lipH = 0; }
+      else if (thin) { look = 'enThin'; dia *= (shell === 'ap' ? 1.1 : 1.15); lipH = 0; }
       else if (shell === 'ap') { look = 'enAp'; lipH = .17; wide = .5; }
       else { look = 'enRod'; lipH = .15; wide = .42; }
     } else if (kind === 'exit' && !he) {
-      dia = dmHoleDia(shell, cal, pen) * (shell === 'heat' ? 1.5 : shell === 'ap' ? 1.6 : 2.1);
+      dia = dmHoleDia(shell, cal, pen) * dmExitK(shell, pen);
       look = shell === 'heat' ? 'exHeat' : shell === 'ap' ? 'exAp' : 'exRod'; lipH = shell === 'heat' ? .14 : .2; wide = .6;
       petals = shell === 'heat' ? rng.int(4, 6) : rng.int(6, 9); thinExit = thin;
     } else {                                             // dent, or anything HE
       if (he) { look = 'enHe'; dia = dmHoleDia('he', cal); lipH = .07; wide = .5; }
       else if (shell === 'heat') { look = 'deHeat'; dia = dmHoleDia('heat', cal) * 1.9; lipH = .05; }
       else if (shell === 'ap') { look = 'deAp'; dia = cal * .0013; lipH = .12; wide = .5; }
-      else { look = 'deRod'; dia = dmHoleDia(shell, cal, pen) * 1.55; lipH = .14; wide = .5; }
+      else { look = 'deRod'; dia = dmHoleDia(shell, cal, pen) * 2.3; lipH = .14; wide = .5; }      // a defeated rod splashes out a crater ~3 rod diameters wide
     }
     const set = dmSet(look, variant, oblique, real), info = set.info;
     let span = dia / (2 * info.R0) * 2 / 2;              // quad span so that the hole has diameter dia  (R0 is in half-span units)

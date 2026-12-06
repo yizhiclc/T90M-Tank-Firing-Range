@@ -3,7 +3,7 @@
 // 2. FAB-1000 through the turret roof: >= 5 plates blown away (roofs, turret floor), a hull side bulges outward > 5 cm, the dented plates are rebuilt on both faces
 // 3. FAB-250 on the glacis: not breached, a dent of 3-9 cm (Nurick-Martin, the composite bends on its steel faces);  1 m beside: the 80 mm side dents < 3 cm, the 20 mm belly more
 // 4. a blown-away plate is disabled: a round along a line through it does not hit it;  repair brings every plate back (visible, enabled, DG.gone empty)
-// 5. an iron lump that does not plug through dents the plate (no crater);  APFSDS-125 entry hole ~2.2 rod diameters;  no shader program compiled by any of it
+// 5. an iron lump that does not plug through dents the plate (no crater);  APFSDS-125 entry hole ~1.7 rod diameters (tools/holes_eval.js covers every round);  no shader program compiled by any of it
 return (async () => {
   const A = ARMORLAB, R = A.REPLAY, r = A.APP.renderer, V3 = A.THREE.Vector3, out = [], errs = [];
   const frame = () => new Promise(res => requestAnimationFrame(res));
@@ -57,8 +57,8 @@ return (async () => {
     out.push(`5) iron lump that does not get through: ${rep.outcome}, ${st ? st.S.id + ' dented ' + Math.round(st.dish.D * 1000) + ' mm (R ' + st.dish.R.toFixed(2) + ')' : 'no dent'}`);
     if (rep.outcome === 'noPen' && !st) errs.push('5) the iron lump left no dent'); }
   { const rep = await fire(3, () => aim('hl_side_L', [0, 0.1, 0.4], [16, 1.3, 0.6]), 12, true), P = (rep._dg && rep._dg.patches || []).find(p => p.kind === 'pen'), rod = A.SHELLS[3].cal;
-    out.push(`5) APFSDS-125 entry hole ${P ? (2000 * P.rin).toFixed(0) + ' mm = ' + (2000 * P.rin / rod).toFixed(1) + ' rod diameters' : 'not built as mesh'}`);
-    if (P && (2000 * P.rin / rod < 1.7 || 2000 * P.rin / rod > 3.0)) errs.push('5) APFSDS entry hole not ~2-3 rod diameters'); }
+    out.push(`5) APFSDS-125 entry hole ${P ? (2080 * P.rin).toFixed(0) + ' mm = ' + (2080 * P.rin / rod).toFixed(2) + ' rod diameters' : 'not built as mesh'}`);
+    if (P && (2080 * P.rin / rod < 1.5 || 2080 * P.rin / rod > 1.9)) errs.push('5) APFSDS entry hole not ~1.7 rod diameters'); }
   newProgs('5');
   A.closeReplay(); A.afRepair();
   console.error('DAMAGE\n' + out.join('\n') + '\nerrors ' + JSON.stringify(errs));

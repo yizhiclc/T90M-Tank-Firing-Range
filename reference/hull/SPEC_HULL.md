@@ -281,7 +281,7 @@ Positions are for the left side; (L only) / (R only) mark asymmetry. y = height 
 |---|---|---|---|
 | **Front fender boxes** | B3 (wedge). Tops carry 3 flat plates with raised stiffener ribs, 4-5 bolts each, and a square access plate near the outer top corner; outer wall vertical with 2 rows of rivets | A- | 2396, f34l_mod2020, BP |
 | **Fender lip over the track** | rolled steel lip, curved, at y 0.80-0.85, from z 3.35 to z 2.60 | A | BP side |
-| **Long tube on the LEFT fender (L only)** | 2 cylindrical sections end to end (fording-snorkel OPVT tube / case), d 0.27: section 1 z +2.35 ... +1.10, section 2 z +1.10 ... -0.75, axis along z at **x +1.57, y 1.47** (lying on the fender strip just above the skirt top), flat caps, 3 clamp straps | B- | 2397 (clear), not drawn on the BP |
+| **Unditching log on the LEFT skirts (L only)** | the long "tube" of photo 2397 is a **painted timber** (uneven thickness, knots, drying checks; steel cap on each end, 3 steel straps): the T-90M's self-recovery log, moved here from the rear plate (the stern carries the fuel barrels). Measured against the upper skirt panels (0.325 m tall) at the same depth: it covers ~3/4 of their height, top 0.065 below the panel top, underside on the steel/rubber seam -> **d ~0.24, axis y 1.15**, carried on 3 brackets on the panels' outer face (axis **x ~1.95**), from panel 1 (z ~+2.2) back to the slat section's front post (z ~-1.19). Its top (1.27) is under everything the turret sweeps at any yaw (net 1.37, bustle floor 1.425). (Earlier read as an OPVT snorkel case lying on the fender at y 1.47 - that put it 0.33 m too high, into the turret net and the bustle's sweep.) | B | 2397 (clear: panel seams line up above and below it), not drawn on the BP |
 | **Left front fender strapped box (BP)** | x +1.08 ... +1.51, z +1.31 ... +2.26, 2 straps | A- | BP top view; corresponds to the lidded box in 2610 (0.43 x 0.95 x 0.25, lid with 2 pill handles) |
 | **Right front fender box (R only)** | x -1.13 ... -1.58, z +1.12 ... +2.26, height 0.25 with rounded top edges: stowage box with 3 hinged lids (BP shows 3 long slots = lid seams/handle recesses 0.04 x 0.35); right-rear 3/4 photo 2401 shows it next to the turret front | A-/B | BP top view, 2401 |
 | **Fender strips along the hull** | x 1.49 ... 1.66, z +1.6 ... -3.35, with paired bolt heads every 0.5 m, grab rail brackets | A- | BP top |
@@ -304,7 +304,7 @@ Positions are for the left side; (L only) / (R only) mark asymmetry. y = height 
 | tow hooks (rear) | x +-0.68, y 0.70-1.0, vertical lug with eye | A- | BP rear |
 | round 5-bolt access plate | x 0, y 0.94, d 0.36 | A | BP rear view |
 | mud flaps | none | | |
-| **unditching log** | **none on the T-90M** (the T-90A has one across the rear; do not add) | B | 2397, 2401, BP |
+| **unditching log** | on the **left skirts** (see the row above), not across the rear (the T-90A has it across the rear; the T-90M's stern carries the fuel barrels) | B | 2397, 2401, BP |
 | spare track links | none visible on the T-90M hull; (T-72B3 carries some on the glacis - do not add) | B | |
 | tools | shovel/axe/crowbar on the left fender or skirts are not visible on photos; leave out (or 1 shovel on the right fender, C) | C | |
 | smoke provision (TDA, engine smoke) | no external fittings visible; smoke grenade launchers are on the turret | B | |
@@ -374,7 +374,7 @@ Typical wear: dust/chalk film on horizontal surfaces (fender tops, deck: lighter
 7. **Rear: stowage box + mesh tray on the left, lidded stowage frame with slat wall on the right, central rounded engine hatch with pill handles, cables looped on the stern.**
 8. **Two ribbed fuel barrels lying across the stern (+ a third on the left rear deck on some vehicles) with straps and black corrugated hoses**, and a hanging slat screen below them (Army-2022 fit; optional but very characteristic).
 9. **Track with a central guide ridge** and slotted shoes; **sprocket with a big hub and 14 teeth** at the rear.
-10. **No unditching log, no spare tracks on the glacis**, no side fuel drums on the fenders (barrels are at the stern only); the long fording-snorkel tube lies on the LEFT fender.
+10. **No spare tracks on the glacis**, no side fuel drums on the fenders (barrels are at the stern only); the unditching log is carried on the LEFT skirts (not the rear, not on the fender).
 11. The turret sits **centrally (ring centre z ~ +0.15, above the gap between road wheels 3 and 4)** and its bustle/cage extends almost to the hull rear plate (turret researcher).
 12. Hull proportions: length 6.7 m (+0.3-0.5 m of stern fittings) x width 3.6 m (skirts) x roof 1.38 m: the hull is 1.9 x wider than high; the roof/ring plane is the same height as the skirt top.
 

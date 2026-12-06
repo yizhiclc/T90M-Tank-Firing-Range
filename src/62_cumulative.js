@@ -273,13 +273,15 @@ function vsPatchGround(mat) {
   mat.customProgramCacheKey = function () { return (prevKey ? prevKey.call(this) : '') + '|pit'; };
   mat.needsUpdate = true;
 }
-function vsPatchGrounds() { for (const m of [MAT.floor, MAT.floorDecal, MAT.tread, MAT.lampOrange, MAT.lampEmissive, MAT.rgPad]) vsPatchGround(m); }
+function vsPatchGrounds() { for (const m of [MAT.floor, MAT.floorDecal, MAT.tread, MAT.lampOrange, MAT.lampEmissive, MAT.rgPad, VS.mat]) vsPatchGround(m); }   // (VS.mat: the soot of a near miss lies flat on the old ground - inside a bowl it floated over it; the bowl has its own soot)
 /** every frame: the visible craters -> the discard uniforms */
 function vsPitFrame() {
   const U = VS_PIT_U; let n = 0;
   for (const c of VS.pits) {
     if (!c.mesh || n >= VS_PIT_MAX) continue; let vis = true; for (let o = c.mesh; o; o = o.parent) if (!o.visible) { vis = false; break; } if (!vis) continue;
-    c.mesh.getWorldPosition(_vsW); c.w.copy(_vsW); U.uPit.value[n++].set(c.w.x, c.w.z, c.R * 0.92, vsGroundBase(c.w.x, c.w.z) + 0.4);
+    // open out to 1.06 R: the bowl's rim wobbles between 0.79 and 1.05 R (vsPitMesh), a circle at 0.92 R left slivers of floor / seams over it; the
+    // crater's own lip and apron reach at least 1.25 R, so nothing opens beyond them
+    c.mesh.getWorldPosition(_vsW); c.w.copy(_vsW); U.uPit.value[n++].set(c.w.x, c.w.z, c.R * 1.06, vsGroundBase(c.w.x, c.w.z) + 0.4);
   }
   U.uPitN.value = n;
 }

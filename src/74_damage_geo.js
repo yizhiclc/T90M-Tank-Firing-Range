@@ -100,11 +100,13 @@ function dgFace(ent, plane) {
 }
 
 /* ------------------------------ patch planning ------------------------------ */
-/** hole radius (m) at the entrance / the torn exit; mirrors the decal sizes of 72_damage_marks.js (dmHoleDia) */
+/** hole radius (m) at the entrance / the torn exit; mirrors the decal sizes of 72_damage_marks.js (dmHoleDia, dmExitK).  A thin sheet tears a little wider around the penetrator
+ *  (petals: x1.1 for a full-calibre body, x1.15 for a rod or core); a shaped charge or a shell goes off against it and blows a much wider hole (x1.7). */
 function dgRadii(type, bore, core, thin) {
-  const dia = dmHoleDia(type, bore, core);
-  const rin = dia / 2 * (thin ? (type === 'ap' ? 1.2 : 1.7) : 1) * 1.14, rex = dia / 2 * (type === 'heat' ? 1.5 : type === 'ap' ? 1.6 : 2.1) * (thin ? 1.15 : 1) * 1.0;
-  return { rin: clamp(rin, 0.02, 0.10), rex: clamp(rex, 0.03, 0.15) };
+  const dia = dmHoleDia(type, bore, core), he = type === 'he';
+  const kThin = !thin ? 1 : type === 'ap' ? 1.1 : type === 'heat' || he ? 1.7 : 1.15;
+  const rin = dia / 2 * kThin * 1.14, rex = dia / 2 * dmExitK(type, core) * (thin ? 1.15 : 1);
+  return { rin: clamp(rin, 0.006, he ? 0.10 : 0.24), rex: clamp(rex, 0.01, he ? 0.15 : 0.3) };
 }
 /** the radius of a shot bore at angle th about its axis: base * (1 + h2 cos(2 th + p2) + h3 cos(3 th + p3) + h5 cos(5 th + p5)) - the SAME function runs in the shader (BORE_GLSL),
  *  so the cut through a neighbouring plate and the rim of the real hole in the plate that was hit are one outline.  th is measured from perpBasis(d)[0] towards perpBasis(d)[1]. */
@@ -143,7 +145,7 @@ function dgPlanShot(rep) {
   if (rep._dg) return rep._dg;
   const out = rep._dg = { ents: new Set(), patches: [], dec: new Map(), bores: [] };
   if (DG.off) return out;                                  // switch for comparisons: flat decals only
-  const sh = rep.shell, bore = (typeof AF_BORE !== 'undefined' && AF_BORE[sh.id]) || sh.cal, core = sh.type === 'apfsds' || sh.type === 'apds' ? sh.cal : 0;
+  const sh = rep.shell, bore = (typeof AF_BORE !== 'undefined' && AF_BORE[sh.id]) || sh.cal, core = afCore(sh);
   const ty = typeof shLook === 'function' ? shLook(sh) : sh.type;          // the look of the holes (the iron lump punches full-bore AP-like holes)
   const plan = typeof afPlan === 'function' ? afPlan(rep) : null;
   const ext = (i) => { const dd = rep.decals[i]; return !!(plan && dd && plan.ext.get(dd)); };       // is that decal visible from outside the vehicle?
@@ -188,10 +190,10 @@ function dgPlanShot(rep) {
     } else {
       const r = dgRadii(ty, bore, core, false), frac = clamp(d.Pw / Math.max(d.req, 1), 0, 1);
       switch (ty) {
-        case 'apfsds': case 'apds': P.rc = r.rin * 1.35; P.depth = clamp(P.rc * (0.45 + 0.7 * frac), 0.01, 0.06); P.lip = 0.16; P.pit = 0.5; break;
+        case 'apfsds': case 'apds': P.rc = r.rin * 2.0; P.depth = clamp(P.rc * (0.45 + 0.7 * frac), 0.01, 0.06); P.lip = 0.16; P.pit = 0.5; break;      // a defeated rod: a crater ~3 rod diameters wide
         case 'heat': P.rc = r.rin * 2.2; P.depth = clamp(P.rc * (0.2 + 0.3 * frac), 0.008, 0.035); P.lip = 0.12; P.pit = 0.25; break;
         case 'he': P.rc = clamp(dmHoleDia('he', bore) * 0.62, 0.05, 0.1); P.depth = P.rc * 0.14; P.lip = 0.1; P.pit = 0; break;
-        default: P.rc = r.rin * 1.55; P.depth = clamp(P.rc * (0.14 + 0.16 * frac), 0.008, 0.03); P.lip = 0.12; P.pit = 0.15; break;
+        default: P.rc = r.rin * (core > 0 ? 1.1 : 1.55); P.depth = clamp(P.rc * (0.14 + 0.16 * frac), 0.008, 0.03); P.lip = 0.12; P.pit = 0.15; break;      // (core: the blunt lump's contact patch)
       }
     }
     // 1) the plate's own mesh, when the hole fits on its face
@@ -715,7 +717,7 @@ function dgBoreAdd(out, P) {
     b.rho = base * 0.985;
     b.lam0 = -(base * 1.25 * Math.min(3, P.sq * Math.sqrt(1 - cI * cI) / cI) + 0.012); b.lam1 = P.path + P.rex * 1.3 * Math.min(3, P.sq * Math.sqrt(1 - cO * cO) / cO) + 0.02;
   } else {
-    let r = P.rin * (P.blastHole ? 1 : 0.8);
+    let r = P.rin;                                          // about the size of the hole a plate's own mesh would get (1.04 rin): a body never passes a hole smaller than itself
     if (rd) { const s = clamp(P.c.clone().sub(rd.surf.c).dot(rd.surf.u), rd.z0, rd.z1); r = Math.min(P.rin * 0.85, 0.38 * rd.surf.rAt(s)); }
     b.rho = r;
     const w = dgBuildLiner(P, b);

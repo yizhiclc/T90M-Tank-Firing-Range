@@ -5,7 +5,7 @@
      b    = hull Batch (b.add(materialKey, geometry, matrix)); hull = hull Group.
    The shell itself = plates of 40a_hull_data.js.  Sub-assemblies live in
      41a_hull_build.js  helpers, nose + glacis fittings, headlights, race collar, driver's hatch
-     41ah_fender.js     front fender box details, fender strips, snorkel tube, front stowage boxes
+     41ah_fender.js     front fender box details, fender strips, front stowage boxes
      41ai_deck.js       engine deck, rear stowage box / tray (L), lidded frame (R)
      41aj_stern.js      stern barrels, hoses, hanging slat screen, tow cables, rear plate fittings
    ============================================================================ */

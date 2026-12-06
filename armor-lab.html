@@ -8064,7 +8064,7 @@ function buildMarkings() {
      b    = hull Batch (b.add(materialKey, geometry, matrix)); hull = hull Group.
    The shell itself = plates of 40a_hull_data.js.  Sub-assemblies live in
      41a_hull_build.js  helpers, nose + glacis fittings, headlights, race collar, driver's hatch
-     41ah_fender.js     front fender box details, fender strips, snorkel tube, front stowage boxes
+     41ah_fender.js     front fender box details, fender strips, front stowage boxes
      41ai_deck.js       engine deck, rear stowage box / tray (L), lidded frame (R)
      41aj_stern.js      stern barrels, hoses, hanging slat screen, tow cables, rear plate fittings
    ============================================================================ */
@@ -8363,7 +8363,8 @@ function hlBuildRoofFront(b) {
 /* ===== 41ah_fender.js ===== */
 'use strict';
 /* ============================================================================
-   41ah_fender.js : front fender boxes (detail), fender strips, left snorkel tube, front stowage boxes   [OWNER: hull builder]
+   41ah_fender.js : front fender boxes (detail), fender strips, front stowage boxes   [OWNER: hull builder]
+   (the long timber on the left side is the unditching log on the skirts: 41b_gear_build.js grLogDetails)
    (SPEC_HULL B3 / E2; photos 2396, 2397, 2610, 2612, f34l_mod2020, a20_065)
    ============================================================================ */
 
@@ -8481,32 +8482,6 @@ function hlBuildFenders(b) {
     /* attachments that are nothing but plates: track guard under the sponson, closing plates at the rear end of the sponson */
     attDef('hl_spfl' + sd, { cn: (sg > 0 ? '左' : '右') + '履带上方挡泥板', kind: 'sheet', solids: ['hl_spfl_' + sd] });
     attDef('hl_rcap' + sd, { cn: (sg > 0 ? '左' : '右') + '后翼子板封板', kind: 'sheet', solids: ['hl_rear_sp' + sd, 'hl_rear_sq' + sd] });
-  }
-
-  /* --- LEFT fender: long OPVT snorkel / fording-pipe case, 2 sections + 3 clamps (photo 2397) --- */
-  {
-    const x = 1.565, y = 1.47, r = 0.135;            // 0.03 inboard (turret net clearance, review O8)
-    const sec = (z0, z1, cap0, cap1) => {
-      const L = z0 - z1, g = new CylinderGeometry(r, r, L, 28, 1, true);
-      b.add(hlMat('mtSleeve', 'paint'), g, M4(x, y, (z0 + z1) / 2, PI / 2, 0, 0));
-      for (const [z, sgn, cap] of [[z0, 1, cap0], [z1, -1, cap1]]) {
-        b.add('paint', new CylinderGeometry(r + 0.012, r + 0.012, 0.03, 28), M4(x, y, z - sgn * 0.015, PI / 2, 0, 0));
-        if (cap) b.add('paint', lathe([[0, 0], [r + 0.004, 0.0], [r - 0.01, 0.012], [r * 0.6, 0.022], [0, 0.025]], 28), M4(x, y, z, sgn * PI / 2, 0, 0));
-      }
-    };
-    b.tag('hl_snork1', { cn: '潜渡通气管箱(前段)', kind: 'tube' }); sec(2.36, 1.11, true, false);
-    b.tag('hl_snork2', { cn: '潜渡通气管箱(后段)', kind: 'tube' }); sec(1.09, -0.76, false, true);                      // the coupling stays on the rear section and closes its front end
-    b.add('paint', new CylinderGeometry(r + 0.02, r + 0.02, 0.05, 28), M4(x, y, 1.10, PI / 2, 0, 0));                 // joint coupling
-    for (let i = 0; i < 8; i++) { const a = i / 8 * TAU; hlBolt(b, V(x + Math.cos(a) * (r + 0.02), y + Math.sin(a) * (r + 0.02), 1.10), V(Math.cos(a), Math.sin(a), 0), 0.007, 0.006); }
-    for (const z of [2.10, 0.55, -0.50]) {                                                                              // clamp straps + cradles
-      const no = z > 1 ? 1 : z > 0 ? 2 : 3; b.tag('hl_snorkC' + no, { cn: '通气管箱卡箍 ' + no, kind: 'sheet', mount: [[x, z > 1.62 ? hlFendTopY(z) : HL.Y_STRIP, z, 0.14]] });
-      b.add('paint', new TorusGeometry(r + 0.006, 0.008, 5, 28), M4(x, y, z));
-      const yb = z > 1.62 ? hlFendTopY(z) : HL.Y_STRIP;
-      dBox(b, 'paint', 0.20, y - r - yb + 0.02, 0.05, x, (y - r + yb) / 2, z);
-      dBox(b, 'paint', 0.24, 0.012, 0.09, x, yb + 0.006, z);
-      dBox(b, 'darkSteel', 0.03, 0.04, 0.03, x - r - 0.012, y, z);
-    }
-    b.tag();
   }
 
   /* --- front stowage boxes beside the glacis (L: 2-strap lidded box, R: 3-lid box), base follows the fender slope --- */
@@ -9305,7 +9280,87 @@ function buildSkirtRails(hull) {
 
   /* ---- rear slat sections: built per side (photos 2397 left / 2401 right differ), always modelled at x > 0, right side mirrored ---- */
   for (const sd of ['L', 'R']) { const bs = new Batch(); grSlatDetails(bs, sd); grBuildMirrored(bs, g, 'grSlat' + sd, true, sd); }
+  /* ---- the unditching log on the left skirts (left side only; it comes off with the skirts) ---- */
+  { const bl = new Batch(); grLogDetails(bl); grBuildMirrored(bl, g, 'grLog', true, 'L'); }
   return g;
+}
+
+/* ---- the T-90M's unditching (self-recovery) log: a painted timber carried on the outer face of the LEFT upper skirt panels (the stern, where the T-72 / T-90A
+   carry it, is taken by the fuel barrels).  Photo 2397: it covers ~3/4 of the 0.325 m panel height - its top 0.065 below the panel top, its underside on the
+   seam - so it is ~0.24 thick; it runs from panel 1 back to the front post of the slat section, a steel cap on each end, three straps on brackets bolted to
+   the panels.  Its top (1.27) is under everything the turret sweeps at any yaw (the net's lowest row 1.37, the bustle floor 1.425). ---- */
+const GR_LOG = { x: 1.948, y: 1.148, z0: 2.20, z1: -1.185, r0: 0.113, r1: 0.127, straps: [1.74, 0.78, -0.74] };
+/** the trunk's surface as a deterministic field: centre-line offset axis(s) and radius r(s, th), s = 0 front (top end) .. 1 rear (butt end), th = 0 outward (+x),
+ *  PI/2 up.  Taper and slow swell along it, an oval / lumpy section that turns along the trunk, knots (bosses, some with a pit), sawn-off branch stubs, drying
+ *  checks and the grain ridges that show through the paint. */
+function grLogField() {
+  const g = new RNG(240617), L = GR_LOG.z0 - GR_LOG.z1;
+  const knots = []; for (let i = 0; i < 18; i++) knots.push({ s: g.range(0.04, 0.96), th: g.range(0, TAU), h: g.range(0.005, 0.012), a: g.range(0.024, 0.05), pit: g.chance(0.5), stub: false });
+  for (let i = 0; i < 4; i++) knots.push({ s: g.range(0.08, 0.92), th: g.range(0, TAU), h: g.range(0.014, 0.022), a: g.range(0.022, 0.032), pit: false, stub: true });
+  const checks = []; for (let i = 0; i < 4; i++) checks.push({ s0: g.range(0.03, 0.35), s1: g.range(0.5, 0.97), th: g.range(0, TAU), d: g.range(0.004, 0.007), drift: g.range(-0.6, 0.6) });
+  const ph = [0, 1, 2, 3, 4, 5, 6, 7].map(() => g.range(0, TAU)), bx = g.range(-1, 1), by = g.range(-1, 1);
+  const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+  return {
+    L,
+    axis: (s) => [0.007 * bx * Math.sin(PI * s + ph[5]), 0.006 * by * Math.sin(1.6 * PI * s + ph[6])],          // a slightly crooked trunk
+    r(s, th) {
+      const R = GR_LOG.r0 + (GR_LOG.r1 - GR_LOG.r0) * s;
+      const k = 1 + 0.022 * Math.sin(2.3 * TAU * s + ph[0]) + 0.012 * Math.sin(5.1 * TAU * s + ph[1]) + 0.03 * Math.cos(2 * (th - ph[2] - 1.1 * s)) + 0.014 * Math.cos(3 * (th - ph[3] + 0.8 * s));
+      let d = 0.0019 * Math.sin(13 * th + 5 * Math.sin(2.6 * s + ph[4])) + 0.0013 * Math.sin(23 * th + 7 * Math.sin(4.1 * s + ph[7])) + 0.0007 * Math.sin(31 * th + 11 * s);
+      for (const q of knots) {
+        const u = wrap(th - q.th) * R, v = (s - q.s) * L, e = (u * u + 0.6 * v * v) / (q.a * q.a); if (e >= 9) continue;
+        d += q.stub ? q.h * Math.min(1, 1.25 * Math.exp(-e * e)) : q.h * Math.exp(-e) - (q.pit ? 1.6 * q.h * Math.exp(-6 * e) : 0);      // a stub: a flat-topped boss
+      }
+      for (const c of checks) { if (s <= c.s0 || s >= c.s1) continue; const u = wrap(th - c.th - c.drift * (s - c.s0)) * R; d -= c.d * Math.sin(PI * (s - c.s0) / (c.s1 - c.s0)) * Math.exp(-(u * u) / 3.0e-5); }
+      return R * k + d;
+    }
+  };
+}
+/** the trunk: N vertices round x M rings from the front end to the rear end, open ends (the steel caps close them) */
+function grLogGeo(F, N = 72, M = 190) {
+  const { x, y, z0, z1 } = GR_LOG, pos = [], idx = [];
+  for (let j = 0; j <= M; j++) { const s = j / M, z = z0 + (z1 - z0) * s, [ax, ay] = F.axis(s); for (let i = 0; i < N; i++) { const th = i / N * TAU, r = F.r(s, th); pos.push(x + ax + Math.cos(th) * r, y + ay + Math.sin(th) * r, z); } }
+  for (let j = 0; j < M; j++) for (let i = 0; i < N; i++) { const a = j * N + i, b = j * N + (i + 1) % N; idx.push(a, a + N, b, b, a + N, b + N); }
+  const geo = new BufferGeometry(); geo.setAttribute('position', new Float32BufferAttribute(pos, 3)); geo.setIndex(idx); geo.computeVertexNormals(); return geo;
+}
+/** a flat steel strap round the trunk at station s (width w, thickness t), drawn tight over the highest point of the lumpy section under it */
+function grLogBand(F, s, w, t, N = 72) {
+  const { x, y, z0, z1 } = GR_LOG, pos = [], idx = [], [ax, ay] = F.axis(s), zc = z0 + (z1 - z0) * s, rr = [];
+  for (let i = 0; i < N; i++) { const th = i / N * TAU; let m = 0; for (let k = -2; k <= 2; k++) m = Math.max(m, F.r(s + k * w / 4 / F.L, th)); rr.push(m); }
+  const ring = (z, dr) => { const b0 = pos.length / 3; for (let i = 0; i < N; i++) { const th = i / N * TAU; pos.push(x + ax + Math.cos(th) * (rr[i] + dr), y + ay + Math.sin(th) * (rr[i] + dr), z); } return b0; };
+  const oF = ring(zc + w / 2, t), oR = ring(zc - w / 2, t), iF = ring(zc + w / 2, 0.0005), iR = ring(zc - w / 2, 0.0005);
+  const quad = (A, B) => { for (let i = 0; i < N; i++) { const a = A + i, b = A + (i + 1) % N; idx.push(a, B + i, b, b, B + i, B + (i + 1) % N); } };
+  quad(oF, oR); quad(iF, oF); quad(oR, iR);                                      // outer face, front edge, rear edge
+  const geo = new BufferGeometry(); geo.setAttribute('position', new Float32BufferAttribute(pos, 3)); geo.setIndex(idx); geo.computeVertexNormals(); return geo;
+}
+function grLogDetails(b) {
+  const F = grLogField(), { x, y, z0, z1 } = GR_LOG, L = F.L, PX = GR.skX;
+  const rMax = (s0, s1) => { let m = 0; for (let j = 0; j <= 10; j++) { const s = s0 + (s1 - s0) * j / 10; for (let i = 0; i < 48; i++) m = Math.max(m, F.r(s, i / 48 * TAU)); } return m; };
+  b.tag('gr_log', { cn: '侧自救圆木', kind: 'heavy', mount: GR_LOG.straps.map(z => [PX + 0.02, y - 0.12, z, 0.08]) });       // held by its three brackets on the panels
+  b.add('paint', grLogGeo(F));
+  // steel end caps (a cup over each end: sleeve, domed end plate, rolled rim band)
+  for (const [zEnd, sgn, len] of [[z0, 1, 0.10], [z1, -1, 0.15]]) {
+    const sE = zEnd === z0 ? 0 : 1, sIn = sE + sgn * len / L, [ax, ay] = F.axis(sE), rc = rMax(Math.min(sE, sIn), Math.max(sE, sIn)) + 0.004, zc = zEnd - sgn * len / 2;
+    b.add('paint', new CylinderGeometry(rc, rc, len, 44, 1, true), M4(x + ax, y + ay, zc, PI / 2, 0, 0));
+    b.add('paint', lathe([[0, 0], [rc + 0.002, 0], [rc - 0.005, 0.010], [rc * 0.6, 0.018], [0, 0.021]], 44), M4(x + ax, y + ay, zEnd, sgn * PI / 2, 0, 0));
+    b.add('paint', new CylinderGeometry(rc + 0.006, rc + 0.006, 0.026, 44, 1, true), M4(x + ax, y + ay, zEnd - sgn * (len - 0.013), PI / 2, 0, 0));
+  }
+  // three straps on angle brackets bolted to the panels (over the seam stiffener)
+  for (const zk of GR_LOG.straps) {
+    const s = (z0 - zk) / L, [ax, ay] = F.axis(s), xo = x + ax, yo = y + ay;
+    let rBot = 0; for (let k = -2; k <= 2; k++) rBot = Math.max(rBot, F.r(s + k * 0.009 / L, -PI / 2));
+    const yb = yo - rBot - 0.004, xe = xo + 0.10;                                                                // shelf top = underside of the strap
+    b.add('paint', grLogBand(F, s, 0.036, 0.004));
+    b.add('paint', grBoxG(0.010, 0.115, 0.075, PX + 0.015, yb + 0.035, zk));                                   // flat on the panel
+    b.add('paint', grBoxG(xe - PX - 0.01, 0.010, 0.075, (PX + 0.01 + xe) / 2, yb - 0.005, zk));                // shelf under the trunk
+    b.add('paint', grBoxG(0.010, 0.035, 0.075, xe - 0.005, yb + 0.0125, zk));                                  // its outer lip (clear of the trunk)
+    for (const dz of [-0.024, 0.024]) b.add('darkSteel', grCylX(0.009, 0.010, 0.010, PX + 0.025, yb + 0.065, zk + dz, 6));   // bolts in the panel
+    for (const sg of [-1, 1]) b.add('darkSteel', grCylY(0.008, 0.008, 0.012, xo + sg * 0.085, yb + 0.004, zk, 6));         // the strap's bolts in the shelf
+    const tb = 0.55, rb = F.r(s, tb) + 0.012;                                                                     // tensioning buckle on the upper outboard side
+    b.add('paint', grBoxG(0.020, 0.040, 0.046, xo + Math.cos(tb) * rb, yo + Math.sin(tb) * rb, zk, 0, 0, tb));
+    b.add('darkSteel', grCylZ(0.006, 0.062, xo + Math.cos(tb) * (rb + 0.006), yo + Math.sin(tb) * (rb + 0.006), zk, 6));
+  }
+  b.tag();
 }
 
 function grSlatDetails(b, sd) {
@@ -11582,18 +11637,23 @@ function buildGarage(scene, renderer) {
   const ttTop = new Mesh(new CircleGeometry(TR, 96), MAT.tread); ttTop.rotation.x = -PI / 2; ttTop.position.y = TH2;
   { const uv = ttTop.geometry.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) - .5) * 2 * TR / 1.4, (uv.getY(i) - .5) * 2 * TR / 1.4); }
   ttTop.receiveShadow = true; tt.add(ttTop);
-  const ttSide = new Mesh(new CylinderGeometry(TR, TR + 0.03, TH2, 96, 1, true), MAT.darkSteel); ttSide.position.y = TH2 / 2; tt.add(ttSide);
+  const ttSideMat = new MeshStandardMaterial({ color: 0x3e423a, roughness: 0.7, metalness: 0.45 }); vsPatchGround(ttSideMat);   // (its own material: the turntable's rim opens in a crater, the tank's dark steel must not)
+  const ttSide = new Mesh(new CylinderGeometry(TR, TR + 0.03, TH2, 96, 1, true), ttSideMat); ttSide.position.y = TH2 / 2; tt.add(ttSide);
   const ring = new Mesh(new RingGeometry(TR - 0.28, TR - 0.18, 128), MAT.lampOrange); ring.rotation.x = -PI / 2; ring.position.y = TH2 + 0.004; tt.add(ring);
   const ring2 = new Mesh(new RingGeometry(TR - 0.10, TR - 0.08, 128), MAT.lampEmissive); ring2.rotation.x = -PI / 2; ring2.position.y = TH2 + 0.004; tt.add(ring2);
   // contact shadow under the tracks (child of the turntable so it follows the hull yaw)
-  { const cs = new Mesh(new PlaneGeometry(4.6, 9.0), new MeshBasicMaterial({ map: mtContactShadowTexture(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, fog: false }));
+  // (every flat overlay on the turntable / floor opens where a bomb dug a crater, like the floor itself: vsPatchGround, 62_cumulative.js - the seams
+  //  and the contact shadow used to float over the bowl)
+  { const csMat = new MeshBasicMaterial({ map: mtContactShadowTexture(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, fog: false }); vsPatchGround(csMat);
+    const cs = new Mesh(new PlaneGeometry(4.6, 9.0), csMat);
     cs.rotation.x = -PI / 2; cs.position.set(0, TH2 + 0.005, 0); cs.renderOrder = 1; tt.add(cs); G.contactShadow = cs; }
   // radial seams + inner rings (thin dark strips)
-  const seamMat = new MeshBasicMaterial({ color: 0x050505 });
+  const seamMat = new MeshBasicMaterial({ color: 0x050505 }); vsPatchGround(seamMat);
   for (let i = 0; i < 24; i++) { const s = new Mesh(new PlaneGeometry(0.035, TR - 0.4), seamMat); s.rotation.x = -PI / 2; s.rotation.z = i / 24 * TAU; s.position.set(0, TH2 + 0.002, 0); s.geometry.translate(0, (TR - 0.4) / 2, 0); s.rotation.set(-PI / 2, 0, i / 24 * TAU); tt.add(s); }
   for (const r of [2.4, 4.4, 6.2]) { const rr = new Mesh(new RingGeometry(r - 0.02, r + 0.02, 96), seamMat); rr.rotation.x = -PI / 2; rr.position.y = TH2 + 0.002; tt.add(rr); }
   // floor skirt ring (concrete lip)
-  const lip = new Mesh(new RingGeometry(TR + 0.03, TR + 0.35, 96), new MeshStandardMaterial({ color: 0x1b1c1e, roughness: 0.9, metalness: 0.2 })); lip.rotation.x = -PI / 2; lip.position.y = 0.006; G.group.add(lip);
+  const lipMat = new MeshStandardMaterial({ color: 0x1b1c1e, roughness: 0.9, metalness: 0.2 }); vsPatchGround(lipMat);
+  const lip = new Mesh(new RingGeometry(TR + 0.03, TR + 0.35, 96), lipMat); lip.rotation.x = -PI / 2; lip.position.y = 0.006; G.group.add(lip);
 
   /* ------------------------------- walls ------------------------------------ */
   const wallH = RHT;
@@ -11984,9 +12044,9 @@ function buildRange(scene, renderer) {
     { const u = top.geometry.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, (u.getX(i) - 0.5) * 2 * R / 4 + 0.5, (u.getY(i) - 0.5) * 2 * R / 4 + 0.5); }   // 4 m joint grid, centred
     top.receiveShadow = true; G.add(top);
     const side = new Mesh(new CylinderGeometry(R, R + 0.12, 0.12, 72, 1, true), MAT.rgPad); side.position.y = 0.06; side.receiveShadow = true; G.add(side);
-    const paint = new MeshStandardMaterial({ color: 0xd8d2bf, roughness: 0.8, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    const paint = new MeshStandardMaterial({ color: 0xd8d2bf, roughness: 0.8, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }); vsPatchGround(paint);   // painted marks open in a crater too
     const ring = new Mesh(new RingGeometry(R - 0.42, R - 0.3, 96), paint); ring.rotation.x = -PI / 2; ring.position.y = 0.121; G.add(ring);
-    const yel = new MeshStandardMaterial({ color: 0xc89a22, roughness: 0.8, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    const yel = new MeshStandardMaterial({ color: 0xc89a22, roughness: 0.8, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }); vsPatchGround(yel);
     for (const s of [-1, 1]) { const ch = new Mesh(new PlaneGeometry(0.18, 1.3), yel); ch.rotation.set(-PI / 2, 0, s * 0.55); ch.position.set(s * 0.42, 0.121, R - 1.05); G.add(ch); }   // chevron: downrange
   }
 
@@ -12690,17 +12750,31 @@ function simulateShot(P) {
     }
   }
   /** the plates around a burst, each at its point nearest to it: rays in every direction (Fibonacci sphere), the first plate on each (skirts, wheels, track and
-      reactive tiles hardly screen a blast from the plate behind them).  keep(S) filters.  [{ S, h, d }] nearest first */
+      reactive tiles hardly screen a blast from the plate behind them, nor do the housings of the roof equipment - cupola, sights, RWS: their solids have no
+      mesh of their own, and a bomb going off on the cupola used to reach no roof plate at all).  keep(S) filters.  [{ S, h, d }] nearest first */
   function plateFan(pos, Rmax, n, keep) {
     const near = new Map();
     for (let i = 0; i < n; i++) {
       const y = 1 - 2 * (i + 0.5) / n, rr = Math.sqrt(1 - y * y), a = i * 2.39996323, d = new Vector3(Math.cos(a) * rr, y, Math.sin(a) * rr);
-      const h = collectHits(pos, d, Rmax, true).find(q => !q.solid.era && q.solid.kind !== 'soft'); if (!h) continue;
+      const h = collectHits(pos, d, Rmax, true).find(q => !q.solid.era && q.solid.kind !== 'soft' && !q.solid.noVisual && !q.solid.disabled); if (!h) continue;
       const S = h.solid; if (S.disabled || !S.mesh || !keep(S)) continue;
       const cur = near.get(S.id); if (!cur || h.t0 < cur.h.t0) near.set(S.id, { S, h, d });
     }
     return [...near.values()].sort((p, q) => p.h.t0 - q.h.t0);
   }
+  /** distance from a point to the nearest main armour of the hull / turret (skirts, tiles and fittings left out): per convex plate the larger of its
+      box distance and its farthest face plane - both lower bounds, close to exact beside the big flat plates (a ray fan missed the hull from 8 m away) */
+  const nearestArmour = (pos) => {
+    const loc = {}; let best = 1e9;
+    for (const S of TANK.solids) {
+      if (S.disabled || S.era || S.kind !== 'armor' || S.noVisual || S.tNom < 20 || (S.part !== 'hull' && S.part !== 'turret')) continue;
+      const db = S.wbounds ? S.wbounds.distanceToPoint(pos) : 0; if (db >= best) continue;
+      const p = loc[S.part] || (loc[S.part] = S.partObj.worldToLocal(pos.clone()));
+      let m = -1e9; for (const pl of S.planes) { const d = pl.n.dot(p) - pl.d; if (d > m) m = d; }
+      best = Math.min(best, Math.max(m, db, 0));
+    }
+    return best;
+  };
   const gonePlate = (S) => L.dmg.some(x => x.S === S && x.kind === 'gone');
   const tornAt = (S, p, R) => L.dmg.some(x => x.S === S && x.kind === 'pen' && x.pIn.distanceTo(p) < Math.max(R, (x.rHole || 0) + 0.05));
   /** a burst on / close to the armour (outside or inside) tears open every plate it can breach, where the plate is nearest to it.  The hole is as large as the
@@ -12847,10 +12921,26 @@ function simulateShot(P) {
     }
     if (!inside && fillKg >= 5) {
       // a rocket or a bomb close outside: the shock rings through the whole hull - concussion for the crew even behind armour that holds
-      // (scaled distance Z = r / W^1/3: up to 75 hp - a bad concussion - inside Z 0.45, nothing beyond Z 1.4; a FAB-250 at 2.5 m from the side wounds the nearest man;
-      //  the longer pulse of a heavier charge does more at the same Z: x(1 + 0.6 log10(W/100)) above 100 kg)
-      const kc = 75 * (1 + 0.6 * Math.max(0, Math.log10(fillKg / 100)));
-      for (const m of TANK.modules) if (m.type === 'crew' && !m.gone) { const c = kc * (1 - smoothstep(0.45, 1.4, pos.distanceTo(m.center) / Math.cbrt(fillKg))); if (c > 4) hurtCrew(m, c, tau + 2e-6, pos); }
+      // (1) by the man's own scaled distance Z = r / W^1/3: up to 75 hp - a bad concussion - inside Z 0.45, nothing beyond Z 1.4; the longer pulse of a heavier
+      //     charge does more at the same Z: x(1 + 0.6 log10(W/100)) above 100 kg;
+      // (2) a heavy charge (from ~50 kg) close to the vehicle loads a whole hull side / the roof at once: the hull is slammed sideways or down within
+      //     milliseconds and the walls flex in, so EVERY man inside takes the blow (whole-body acceleration, head and chest against the fittings) - by the
+      //     scaled distance of the burst from the NEAREST ARMOUR, not from the man, and growing with the side-on impulse (~W^1/3 at the same Z).
+      //     476 kg (FAB-1000): the crew is put out of action up to ~6 m (Z 0.77), badly hurt to ~8 m; 100 kg (FAB-250): ~66 hp up to ~3.5 m - badly hurt.
+      const k = Math.cbrt(fillKg), kc = 75 * (1 + 0.6 * Math.max(0, Math.log10(fillKg / 100)));
+      const kh = fillKg >= 30 ? 112 * Math.cbrt(fillKg / 476) * smoothstep(30, 90, fillKg) * (1 - smoothstep(0.65, 1.4, nearestArmour(pos) / k)) : 0;
+      for (const m of TANK.modules) if (m.type === 'crew' && !m.gone) { const c = Math.max(kc * (1 - smoothstep(0.45, 1.4, pos.distanceTo(m.center) / k)), kh); if (c > 4) hurtCrew(m, c, tau + 2e-6, pos); }
+    }
+    if (!inside && fillKg >= 50) {
+      // the fireball of a heavy charge blackens everything it washes over, not only the plate it went off on (each mark is drawn on its own plate)
+      let nS = 0; const k = Math.cbrt(fillKg);
+      for (const { S, h, d } of plateFan(pos, 0.5 * k, 140, (S) => S.part !== 'gun' && S.tNom >= 4)) {
+        if (nS >= 9 || h.t0 < 0.15) continue;
+        const f = 1 - h.t0 / (0.5 * k), pS = pos.clone().addScaledVector(d, h.t0), nS0 = h.nIn ? h.nIn.clone() : d.clone().negate();
+        const sv = [curPart, curPlate, curInc]; curPart = S.part; curPlate = S; curInc = 0;
+        decal(tau + 2e-6 + nS * 1e-7, 'scorch', pS, nS0, clamp(0.6 * k * f, 0.5, 3.2)); nS++;
+        [curPart, curPlate, curInc] = sv;
+      }
     }
     if (!inside && fillKg >= 1.5) blastDeform(pos, fillKg, tau);      // (plate mechanics decide: a 125 mm HE shell dents a 40 mm roof ~1 cm, does nothing to 80 mm)
     if (inside && fillKg >= 20) blastBulge(pos, fillKg, tau);
@@ -13675,13 +13765,15 @@ function vsPatchGround(mat) {
   mat.customProgramCacheKey = function () { return (prevKey ? prevKey.call(this) : '') + '|pit'; };
   mat.needsUpdate = true;
 }
-function vsPatchGrounds() { for (const m of [MAT.floor, MAT.floorDecal, MAT.tread, MAT.lampOrange, MAT.lampEmissive, MAT.rgPad]) vsPatchGround(m); }
+function vsPatchGrounds() { for (const m of [MAT.floor, MAT.floorDecal, MAT.tread, MAT.lampOrange, MAT.lampEmissive, MAT.rgPad, VS.mat]) vsPatchGround(m); }   // (VS.mat: the soot of a near miss lies flat on the old ground - inside a bowl it floated over it; the bowl has its own soot)
 /** every frame: the visible craters -> the discard uniforms */
 function vsPitFrame() {
   const U = VS_PIT_U; let n = 0;
   for (const c of VS.pits) {
     if (!c.mesh || n >= VS_PIT_MAX) continue; let vis = true; for (let o = c.mesh; o; o = o.parent) if (!o.visible) { vis = false; break; } if (!vis) continue;
-    c.mesh.getWorldPosition(_vsW); c.w.copy(_vsW); U.uPit.value[n++].set(c.w.x, c.w.z, c.R * 0.92, vsGroundBase(c.w.x, c.w.z) + 0.4);
+    // open out to 1.06 R: the bowl's rim wobbles between 0.79 and 1.05 R (vsPitMesh), a circle at 0.92 R left slivers of floor / seams over it; the
+    // crater's own lip and apron reach at least 1.25 R, so nothing opens beyond them
+    c.mesh.getWorldPosition(_vsW); c.w.copy(_vsW); U.uPit.value[n++].set(c.w.x, c.w.z, c.R * 1.06, vsGroundBase(c.w.x, c.w.z) + 0.4);
   }
   U.uPitN.value = n;
 }
@@ -15606,18 +15698,24 @@ function dmLayerMat(set, order, nScale, env) {
   m.onBeforeCompile = mtPatchBore; m.customProgramCacheKey = () => 'dmBore1';        // the decal does not paint over a real shot hole (74_damage_geo.js)
   return m;
 }
-function dmHoleDia(shell, cal, core) {     // metres, already exaggerated for readability (physical character x ~1.6); core = penetrator diameter (mm) if known
-  if (core > 0 && shell === 'apfsds') return clamp(core * .0022, .024, .095);         // a long rod's crater in RHA is ~2 rod diameters across at 1.6-1.8 km/s
-
-  if (core > 0 && shell === 'apds') return clamp(core * .0021, .04, .11);
+/** the entrance hole as painted on a flat mark (metres); the real hole in a plate (74 dgRadii) is 1.19 x this.  Sized from the PENETRATOR (core = its diameter in mm: the rod / core
+ *  of the sub-calibre rounds, the contact diameter of the iron lump; cal = body / charge diameter).  Real hole on a thick plate: long rod 1.7 rod diameters (the eroding head flows out
+ *  sideways and opens a crater wider than the rod at 1.4-1.75 km/s), APDS core 1.5 d, full-calibre AP and the blunt lump 1.07 d (they plug out a disc of their own diameter - a body
+ *  never goes through a hole smaller than itself), shaped-charge jet ~0.5 of the charge diameter. */
+function dmHoleDia(shell, cal, core) {
+  if (core > 0 && shell === 'apfsds') return clamp(core * .00143, .012, .095);
+  if (core > 0 && shell === 'apds') return clamp(core * .00127, .02, .11);
   switch (shell) {
     case 'apfsds': return clamp(cal * .00062, .03, .095);
     case 'apds': return clamp(cal * .00075, .04, .11);
     case 'heat': return clamp(cal * .00042, .034, .062);
     case 'he': return clamp(cal * .0011, .09, .17);
-    default: return clamp(cal * .00112, .045, .17);
+    default: return clamp((core || cal) * .0009, .045, .45);
   }
 }
+/** exit hole / painted entrance hole of a perforation (thick plate): the rod's rear-face breakout 1.45 x its entrance, full-calibre AP's petals 1.3 x, the blunt lump's sheared-out plug
+ *  1.12 x (core > 0), the jet 1.26 x */
+function dmExitK(shell, core) { return shell === 'heat' ? 1.5 : shell === 'ap' ? (core > 0 ? 1.33 : 1.54) : shell === 'he' ? 2.1 : 1.72; }
 /** Bend a finished (flat) mark onto a surface of revolution (gun barrel, fuel drum, cupola ...).  spec.surf = { c, u, rAt } in the part frame: a point on the axis, the unit axis and the
  *  radius as a function of the axial coordinate s (metres from c along u).  The mark touches the surface at spec.pos; every vertex keeps its circumferential offset (as arc length), its
  *  axial offset and its height above the surface, so halos and soot wrap around the tube instead of hanging in the air, the 3-D lips and petals follow the curvature and a mark on
@@ -15759,18 +15857,18 @@ function makeDamageMark(spec) {
     if (kind === 'entry' && !he) {
       dia = dmHoleDia(shell, cal, pen);
       if (shell === 'heat') { look = 'enHeat'; lipH = .10; }
-      else if (thin) { look = 'enThin'; dia *= (shell === 'ap' ? 1.2 : 1.7); lipH = 0; }
+      else if (thin) { look = 'enThin'; dia *= (shell === 'ap' ? 1.1 : 1.15); lipH = 0; }
       else if (shell === 'ap') { look = 'enAp'; lipH = .17; wide = .5; }
       else { look = 'enRod'; lipH = .15; wide = .42; }
     } else if (kind === 'exit' && !he) {
-      dia = dmHoleDia(shell, cal, pen) * (shell === 'heat' ? 1.5 : shell === 'ap' ? 1.6 : 2.1);
+      dia = dmHoleDia(shell, cal, pen) * dmExitK(shell, pen);
       look = shell === 'heat' ? 'exHeat' : shell === 'ap' ? 'exAp' : 'exRod'; lipH = shell === 'heat' ? .14 : .2; wide = .6;
       petals = shell === 'heat' ? rng.int(4, 6) : rng.int(6, 9); thinExit = thin;
     } else {                                             // dent, or anything HE
       if (he) { look = 'enHe'; dia = dmHoleDia('he', cal); lipH = .07; wide = .5; }
       else if (shell === 'heat') { look = 'deHeat'; dia = dmHoleDia('heat', cal) * 1.9; lipH = .05; }
       else if (shell === 'ap') { look = 'deAp'; dia = cal * .0013; lipH = .12; wide = .5; }
-      else { look = 'deRod'; dia = dmHoleDia(shell, cal, pen) * 1.55; lipH = .14; wide = .5; }
+      else { look = 'deRod'; dia = dmHoleDia(shell, cal, pen) * 2.3; lipH = .14; wide = .5; }      // a defeated rod splashes out a crater ~3 rod diameters wide
     }
     const set = dmSet(look, variant, oblique, real), info = set.info;
     let span = dia / (2 * info.R0) * 2 / 2;              // quad span so that the hole has diameter dia  (R0 is in half-span units)
@@ -15899,6 +15997,8 @@ const AF_KIND = { hole: 'entry', exit: 'exit', dent: 'dent', gouge: 'gouge', sco
 const AF_BORE = { apcbc: 100, apds: 105, apfsds120: 120, apfsds125: 125, heat: 120, tandem: 152, he: 125, ac30: 30, javelin: 127, rpg7: 105, grad: 122, fab250: 325, iron: 380 };   // body diameter (mm) per round id; SHELLS[].cal is the penetrator for the sub-calibre rounds
 /** the kind of round the marks / real holes are drawn for: the iron lump makes the jagged full-bore holes and dents of a blunt AP shot */
 function shLook(sh) { return sh.look || sh.type; }
+/** diameter (mm) of the body that actually goes through the plate, when it is not the round's calibre: the rod / core of the sub-calibre rounds, the contact diameter of the blunt lump */
+function afCore(sh) { return sh.type === 'apfsds' || sh.type === 'apds' ? sh.cal : sh.type === 'blunt' ? sh.blunt.D * 1000 : 0; }
 const AFTER = { active: false, rep: null, clock: 0, emitters: [], marks: [], fx: null, rng: new RNG(20261202), wind: new Vector3(0.30, 0, 0.10), lightI: 0, burn: 0, cardT: 0 };
 const _afP = new Vector3(), _afN = new Vector3(), _afA = new Vector3(), _afC = new Vector3(), _afV = new Vector3();
 
@@ -15992,7 +16092,7 @@ function afBuildMarks(rep) {
   // 0) real holes and craters in the plates (74_damage_geo.js); the decals on those plates are draped over the new triangles
   let dg = null; try { dg = dgPlanShot(rep); } catch (err) { console.warn('dgPlanShot failed:', err && err.message); }
   // 1) the simulator's surface marks (entry / exit holes, dents, gouges, scorch)
-  const bore = AF_BORE[sh.id] || sh.cal, core = sh.type === 'apfsds' || sh.type === 'apds' ? sh.cal : 0;     // caliber = gun bore, core = penetrator diameter of the sub-calibre rounds
+  const bore = AF_BORE[sh.id] || sh.cal, core = afCore(sh);     // caliber = gun bore, core = penetrator diameter of the sub-calibre rounds / the blunt lump
   for (let di = 0; di < rep.decals.length; di++) {
     const d = rep.decals[di];
     const kind = AF_KIND[d.kind]; if (!kind || d.inner) continue;
@@ -16375,11 +16475,13 @@ function dgFace(ent, plane) {
 }
 
 /* ------------------------------ patch planning ------------------------------ */
-/** hole radius (m) at the entrance / the torn exit; mirrors the decal sizes of 72_damage_marks.js (dmHoleDia) */
+/** hole radius (m) at the entrance / the torn exit; mirrors the decal sizes of 72_damage_marks.js (dmHoleDia, dmExitK).  A thin sheet tears a little wider around the penetrator
+ *  (petals: x1.1 for a full-calibre body, x1.15 for a rod or core); a shaped charge or a shell goes off against it and blows a much wider hole (x1.7). */
 function dgRadii(type, bore, core, thin) {
-  const dia = dmHoleDia(type, bore, core);
-  const rin = dia / 2 * (thin ? (type === 'ap' ? 1.2 : 1.7) : 1) * 1.14, rex = dia / 2 * (type === 'heat' ? 1.5 : type === 'ap' ? 1.6 : 2.1) * (thin ? 1.15 : 1) * 1.0;
-  return { rin: clamp(rin, 0.02, 0.10), rex: clamp(rex, 0.03, 0.15) };
+  const dia = dmHoleDia(type, bore, core), he = type === 'he';
+  const kThin = !thin ? 1 : type === 'ap' ? 1.1 : type === 'heat' || he ? 1.7 : 1.15;
+  const rin = dia / 2 * kThin * 1.14, rex = dia / 2 * dmExitK(type, core) * (thin ? 1.15 : 1);
+  return { rin: clamp(rin, 0.006, he ? 0.10 : 0.24), rex: clamp(rex, 0.01, he ? 0.15 : 0.3) };
 }
 /** the radius of a shot bore at angle th about its axis: base * (1 + h2 cos(2 th + p2) + h3 cos(3 th + p3) + h5 cos(5 th + p5)) - the SAME function runs in the shader (BORE_GLSL),
  *  so the cut through a neighbouring plate and the rim of the real hole in the plate that was hit are one outline.  th is measured from perpBasis(d)[0] towards perpBasis(d)[1]. */
@@ -16418,7 +16520,7 @@ function dgPlanShot(rep) {
   if (rep._dg) return rep._dg;
   const out = rep._dg = { ents: new Set(), patches: [], dec: new Map(), bores: [] };
   if (DG.off) return out;                                  // switch for comparisons: flat decals only
-  const sh = rep.shell, bore = (typeof AF_BORE !== 'undefined' && AF_BORE[sh.id]) || sh.cal, core = sh.type === 'apfsds' || sh.type === 'apds' ? sh.cal : 0;
+  const sh = rep.shell, bore = (typeof AF_BORE !== 'undefined' && AF_BORE[sh.id]) || sh.cal, core = afCore(sh);
   const ty = typeof shLook === 'function' ? shLook(sh) : sh.type;          // the look of the holes (the iron lump punches full-bore AP-like holes)
   const plan = typeof afPlan === 'function' ? afPlan(rep) : null;
   const ext = (i) => { const dd = rep.decals[i]; return !!(plan && dd && plan.ext.get(dd)); };       // is that decal visible from outside the vehicle?
@@ -16463,10 +16565,10 @@ function dgPlanShot(rep) {
     } else {
       const r = dgRadii(ty, bore, core, false), frac = clamp(d.Pw / Math.max(d.req, 1), 0, 1);
       switch (ty) {
-        case 'apfsds': case 'apds': P.rc = r.rin * 1.35; P.depth = clamp(P.rc * (0.45 + 0.7 * frac), 0.01, 0.06); P.lip = 0.16; P.pit = 0.5; break;
+        case 'apfsds': case 'apds': P.rc = r.rin * 2.0; P.depth = clamp(P.rc * (0.45 + 0.7 * frac), 0.01, 0.06); P.lip = 0.16; P.pit = 0.5; break;      // a defeated rod: a crater ~3 rod diameters wide
         case 'heat': P.rc = r.rin * 2.2; P.depth = clamp(P.rc * (0.2 + 0.3 * frac), 0.008, 0.035); P.lip = 0.12; P.pit = 0.25; break;
         case 'he': P.rc = clamp(dmHoleDia('he', bore) * 0.62, 0.05, 0.1); P.depth = P.rc * 0.14; P.lip = 0.1; P.pit = 0; break;
-        default: P.rc = r.rin * 1.55; P.depth = clamp(P.rc * (0.14 + 0.16 * frac), 0.008, 0.03); P.lip = 0.12; P.pit = 0.15; break;
+        default: P.rc = r.rin * (core > 0 ? 1.1 : 1.55); P.depth = clamp(P.rc * (0.14 + 0.16 * frac), 0.008, 0.03); P.lip = 0.12; P.pit = 0.15; break;      // (core: the blunt lump's contact patch)
       }
     }
     // 1) the plate's own mesh, when the hole fits on its face
@@ -16990,7 +17092,7 @@ function dgBoreAdd(out, P) {
     b.rho = base * 0.985;
     b.lam0 = -(base * 1.25 * Math.min(3, P.sq * Math.sqrt(1 - cI * cI) / cI) + 0.012); b.lam1 = P.path + P.rex * 1.3 * Math.min(3, P.sq * Math.sqrt(1 - cO * cO) / cO) + 0.02;
   } else {
-    let r = P.rin * (P.blastHole ? 1 : 0.8);
+    let r = P.rin;                                          // about the size of the hole a plate's own mesh would get (1.04 rin): a body never passes a hole smaller than itself
     if (rd) { const s = clamp(P.c.clone().sub(rd.surf.c).dot(rd.surf.u), rd.z0, rd.z1); r = Math.min(P.rin * 0.85, 0.38 * rd.surf.rAt(s)); }
     b.rho = r;
     const w = dgBuildLiner(P, b);
@@ -17716,7 +17818,11 @@ function brPlanShot(rep, blasts) {
     // a rocket or a bomb wrecks the running gear from much farther than the cube-root rule says (a FAB-250 breaks the track ~3 m away, a 125 mm HE shell at ~0.3 m)
     const heavyK = a.kind === 'link' || a.kind === 'wheel' || a.kind === 'heavy' || a.id.startsWith('gr_tyre_');
     for (const op of ops) {
-      if (op.era === a.id) continue; const opw = heavyK && op.W > 5 ? op.w * Math.pow(op.W / 5, 0.45) : op.w;
+      // A heavy charge's pulse is many times longer than a shell's at the same scaled distance, so it wrecks things from further out than the cube-root rule:
+      // - reactive cassettes (bolted steel boxes) are ripped off from ~0.8 W^1/3 (FAB-1000 ~6.4 m, FAB-250 ~3.6 m) instead of the 0.24 W^1/3 a shell needs;
+      // - the other fittings (sights, boxes, lamps, antennas, the net ...) from up to twice their shell distance (FAB-1000 x2, FAB-250 x1.5);
+      // - heavy steel (see heavyK) levels off above ~200 kg at x5 - a FAB-1000 used to "blow away" every track link within 10 m.  Shells keep x1 (below ~5 kg).
+      if (op.era === a.id) continue; const opw = heavyK && op.W > 5 ? op.w * Math.min(5, Math.pow(op.W / 5, 0.45)) : a.kind === 'era' && op.W > 5 ? op.w * (1 + 2.4 * smoothstep(5, 120, op.W)) : op.W > 5 ? op.w * (1 + smoothstep(5, 200, op.W)) : op.w;
       const c = op.p.clone().applyMatrix4(inv), reach = a.K.zBend * opw * (1 + 0.1 * a.lvl); if (a.box.distanceToPoint(c) > Math.max(reach, op.frag && BR_FRAG[a.kind] ? 2.4 : 0)) continue;
       let dm = 1e9, im = 0; for (let i = 0; i < a.nS; i++) { const d = Math.hypot(a.S[i * 3] - c.x, a.S[i * 3 + 1] - c.y, a.S[i * 3 + 2] - c.z); if (d < dm) { dm = d; im = i; } }
       const fragR = op.frag && BR_FRAG[a.kind] ? 2.4 : 0; if (dm > Math.max(reach, fragR)) continue;
@@ -17726,8 +17832,11 @@ function brPlanShot(rep, blasts) {
         const n = Math.min(Math.round(BR_FRAG[a.kind] * a.area * rng.range(3, 9) / Math.max(0.35, dm * dm)), 7, 72 - nFrag); nFrag += Math.max(0, n);
         for (let q = 0; q < n; q++) { const i = Math.floor(rng.next() * a.nS), p = new Vector3(a.S[i * 3], a.S[i * 3 + 1], a.S[i * 3 + 2]), d = p.clone().sub(c).normalize(); if (p.distanceTo(c) < reach * 0.3) continue; ev.push({ T: op.T + 0.01, h: { o: p.addScaledVector(d, -0.03), d, len: 0.06, r: rng.range(0.0045, 0.010), big: false, jet: false, dg: false, frag: true } }); }
       }
-      const f = op.vent ? brVentF(op.p, at(im)) : bl === 3 ? (op.ext ? 0.36 : 0) : bl === 2 ? 0.66 : bl === 1 ? 0.86 : 1; if (dm > reach * f || !f) continue;
-      ev.push({ T: op.T + dm * 0.02, b: { p: c, w: opw * f * rng.range(0.92, 1.08) } });
+      // the hull's shadow: a shell's blast is screened by the armour between it and the fitting; the wave of a heavy charge is metres long and wraps round
+      // the whole vehicle, so the shadow fades out from ~30 to ~400 kg (a FAB-1000 on the turret front used to leave everything behind the turret untouched)
+      const sB = smoothstep(30, 400, op.W || 0);
+      const f = op.vent ? brVentF(op.p, at(im)) : bl === 3 ? (op.ext ? lerp(0.36, 0.8, sB) : 0) : bl === 2 ? lerp(0.66, 0.9, sB) : bl === 1 ? lerp(0.86, 0.96, sB) : 1; if (dm > reach * f || !f) continue;
+      ev.push({ T: op.T + dm * 0.02, b: { p: c, w: opw * f * rng.range(0.92, 1.08), W: op.W || 0 } });
     }
     for (const s of pl) {
       const o = s.a.clone().applyMatrix4(inv), d = s.d.clone().transformDirection(inv), h = brRayAtt(a, o, d, s.len, s.r); if (!h) continue;
@@ -17743,7 +17852,9 @@ function brPlanShot(rep, blasts) {
     let lvl = a.lvl, st = null;
     const close = () => {
       if (!st) return;
-      if (st.fire) { st.lvl = 3; st.kmax = 3; } else { const q = brLevel(a, st.blasts, st.hits.filter(h => !h.dg || a.kind === 'optic'), lvl); st.lvl = q.lvl; st.kmax = q.kmax; if (!q.raw || (q.raw < lvl && !st.hits.length && q.kmax < 0.75)) { st = null; return; } if (a.kind !== 'optic' && st.hits.length && st.hits.every(h => h.dg) && q.kmax < 0.45) { st = null; return; } }
+      if (st.fire) { st.lvl = 3; st.kmax = 3; } else { const q = brLevel(a, st.blasts, st.hits.filter(h => !h.dg || a.kind === 'optic'), lvl); st.lvl = q.lvl; st.kmax = q.kmax; if (!q.raw || (q.raw < lvl && !st.hits.length && q.kmax < 0.75)) { st = null; return; } if (a.kind !== 'optic' && st.hits.length && st.hits.every(h => h.dg) && q.kmax < 0.45) { st = null; return; }
+        // right at a heavy charge (from 50 kg) the detonation shock itself sets the cassette's explosive off: it explodes instead of just tearing away
+        if (a.era && q.kmax > 2.5 && st.blasts.some(b => b.W >= 50)) { st.fire = true; st.lvl = 3; st.kmax = 3; } }
       for (const h of st.hits) h.dg = false;                    // the wreck replaces the drawn fitting, so it carries the shot holes itself (the bores of 74_damage_geo.js switch off with it)
       list.push(st); lvl = st.lvl; st = null;
     };
@@ -17761,8 +17872,15 @@ function brPlanShot(rep, blasts) {
   }
   if (rep.turretBlow) brShake(rep, list, rng);
   brGone(rep, list, invP);
-  brFalling(rep, list); brTrackGap(rep, list);
-  const CAP = (rep.shell.fill || 0) >= 200 ? 112 : 64;           // a 1000-kg bomb sweeps the whole vehicle
+  brFalling(rep, list);
+  // a heavy charge beside the running gear tears the track open over a few metres, it does not blow every link away: the 16 links nearest to the
+  // burst per side go (the gap), the rest are bent and stay on - otherwise ~190 link stages crowded every fitting out of the cap below
+  for (const sd of ['L', 'R']) {
+    const gone = list.filter(s => s.att.kind === 'link' && s.att.side === sd && s.lvl >= 3 && !s.fall).sort((p, q) => (q.kmax || 0) - (p.kmax || 0));
+    for (const s of gone.slice(16)) { s.lvl = 2; }
+  }
+  brTrackGap(rep, list);
+  const CAP = (rep.shell.fill || 0) >= 200 ? 150 : 64;           // a 1000-kg bomb sweeps the whole vehicle
   if (list.length > CAP) {                                      // too much at once: keep what matters most - a broken track (its gap links and hanging ends) always
     const imp = (s) => s.att.kind === 'chain' ? 1e9 : s.lvl * 2 + (s.fire ? 9 : 0) + (s.kmax || 0) + (s.att.size || 0) + (s.att.kind === 'link' && s.lvl >= 3 ? 6 : 0);
     list = list.sort((p, q) => imp(q) - imp(p)).slice(0, CAP);
@@ -19786,10 +19904,9 @@ function gunMinElev(yaw) {
   const w = ((yaw + PI) % TAU + TAU) % TAU - PI, a = Math.abs(w);
   const ss = (x) => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
   const rear = ss((a - 100 * DEG) / (40 * DEG));                                            // aft: stern drums, slat screen
-  const side = w > 0 ? Math.min(ss((a - 30 * DEG) / (20 * DEG)), ss((150 * DEG - a) / (20 * DEG))) : 0;   // left side (yaw 50°…130°): the snorkel tube on the left fender
-  const left = lerp(-6 * DEG, 1.5 * DEG, side);
-  const right = w < 0 ? lerp(-6 * DEG, -2.5 * DEG, Math.min(ss((a - 30 * DEG) / (20 * DEG)), ss((150 * DEG - a) / (20 * DEG)))) : -6 * DEG;   // right side: stowage boxes on the fender
-  return Math.max(lerp(-6 * DEG, 3.5 * DEG, rear), left, right);
+  // over either side (yaw 50°…130°): the stowage box on the front fender (the unditching log on the left skirts lies below the barrel's sweep)
+  const side = lerp(-6 * DEG, -2.5 * DEG, Math.min(ss((a - 30 * DEG) / (20 * DEG)), ss((150 * DEG - a) / (20 * DEG))));
+  return Math.max(lerp(-6 * DEG, 3.5 * DEG, rear), side);
 }
 function applyPose(dt) {
   const P = APP.pose, k = 1 - Math.exp(-8 * dt);

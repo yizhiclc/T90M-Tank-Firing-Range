@@ -102,18 +102,23 @@ function buildGarage(scene, renderer) {
   const ttTop = new Mesh(new CircleGeometry(TR, 96), MAT.tread); ttTop.rotation.x = -PI / 2; ttTop.position.y = TH2;
   { const uv = ttTop.geometry.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) - .5) * 2 * TR / 1.4, (uv.getY(i) - .5) * 2 * TR / 1.4); }
   ttTop.receiveShadow = true; tt.add(ttTop);
-  const ttSide = new Mesh(new CylinderGeometry(TR, TR + 0.03, TH2, 96, 1, true), MAT.darkSteel); ttSide.position.y = TH2 / 2; tt.add(ttSide);
+  const ttSideMat = new MeshStandardMaterial({ color: 0x3e423a, roughness: 0.7, metalness: 0.45 }); vsPatchGround(ttSideMat);   // (its own material: the turntable's rim opens in a crater, the tank's dark steel must not)
+  const ttSide = new Mesh(new CylinderGeometry(TR, TR + 0.03, TH2, 96, 1, true), ttSideMat); ttSide.position.y = TH2 / 2; tt.add(ttSide);
   const ring = new Mesh(new RingGeometry(TR - 0.28, TR - 0.18, 128), MAT.lampOrange); ring.rotation.x = -PI / 2; ring.position.y = TH2 + 0.004; tt.add(ring);
   const ring2 = new Mesh(new RingGeometry(TR - 0.10, TR - 0.08, 128), MAT.lampEmissive); ring2.rotation.x = -PI / 2; ring2.position.y = TH2 + 0.004; tt.add(ring2);
   // contact shadow under the tracks (child of the turntable so it follows the hull yaw)
-  { const cs = new Mesh(new PlaneGeometry(4.6, 9.0), new MeshBasicMaterial({ map: mtContactShadowTexture(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, fog: false }));
+  // (every flat overlay on the turntable / floor opens where a bomb dug a crater, like the floor itself: vsPatchGround, 62_cumulative.js - the seams
+  //  and the contact shadow used to float over the bowl)
+  { const csMat = new MeshBasicMaterial({ map: mtContactShadowTexture(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, fog: false }); vsPatchGround(csMat);
+    const cs = new Mesh(new PlaneGeometry(4.6, 9.0), csMat);
     cs.rotation.x = -PI / 2; cs.position.set(0, TH2 + 0.005, 0); cs.renderOrder = 1; tt.add(cs); G.contactShadow = cs; }
   // radial seams + inner rings (thin dark strips)
-  const seamMat = new MeshBasicMaterial({ color: 0x050505 });
+  const seamMat = new MeshBasicMaterial({ color: 0x050505 }); vsPatchGround(seamMat);
   for (let i = 0; i < 24; i++) { const s = new Mesh(new PlaneGeometry(0.035, TR - 0.4), seamMat); s.rotation.x = -PI / 2; s.rotation.z = i / 24 * TAU; s.position.set(0, TH2 + 0.002, 0); s.geometry.translate(0, (TR - 0.4) / 2, 0); s.rotation.set(-PI / 2, 0, i / 24 * TAU); tt.add(s); }
   for (const r of [2.4, 4.4, 6.2]) { const rr = new Mesh(new RingGeometry(r - 0.02, r + 0.02, 96), seamMat); rr.rotation.x = -PI / 2; rr.position.y = TH2 + 0.002; tt.add(rr); }
   // floor skirt ring (concrete lip)
-  const lip = new Mesh(new RingGeometry(TR + 0.03, TR + 0.35, 96), new MeshStandardMaterial({ color: 0x1b1c1e, roughness: 0.9, metalness: 0.2 })); lip.rotation.x = -PI / 2; lip.position.y = 0.006; G.group.add(lip);
+  const lipMat = new MeshStandardMaterial({ color: 0x1b1c1e, roughness: 0.9, metalness: 0.2 }); vsPatchGround(lipMat);
+  const lip = new Mesh(new RingGeometry(TR + 0.03, TR + 0.35, 96), lipMat); lip.rotation.x = -PI / 2; lip.position.y = 0.006; G.group.add(lip);
 
   /* ------------------------------- walls ------------------------------------ */
   const wallH = RHT;

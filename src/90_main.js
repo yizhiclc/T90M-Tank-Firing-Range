@@ -153,10 +153,9 @@ function gunMinElev(yaw) {
   const w = ((yaw + PI) % TAU + TAU) % TAU - PI, a = Math.abs(w);
   const ss = (x) => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
   const rear = ss((a - 100 * DEG) / (40 * DEG));                                            // aft: stern drums, slat screen
-  const side = w > 0 ? Math.min(ss((a - 30 * DEG) / (20 * DEG)), ss((150 * DEG - a) / (20 * DEG))) : 0;   // left side (yaw 50°…130°): the snorkel tube on the left fender
-  const left = lerp(-6 * DEG, 1.5 * DEG, side);
-  const right = w < 0 ? lerp(-6 * DEG, -2.5 * DEG, Math.min(ss((a - 30 * DEG) / (20 * DEG)), ss((150 * DEG - a) / (20 * DEG)))) : -6 * DEG;   // right side: stowage boxes on the fender
-  return Math.max(lerp(-6 * DEG, 3.5 * DEG, rear), left, right);
+  // over either side (yaw 50°…130°): the stowage box on the front fender (the unditching log on the left skirts lies below the barrel's sweep)
+  const side = lerp(-6 * DEG, -2.5 * DEG, Math.min(ss((a - 30 * DEG) / (20 * DEG)), ss((150 * DEG - a) / (20 * DEG))));
+  return Math.max(lerp(-6 * DEG, 3.5 * DEG, rear), side);
 }
 function applyPose(dt) {
   const P = APP.pose, k = 1 - Math.exp(-8 * dt);

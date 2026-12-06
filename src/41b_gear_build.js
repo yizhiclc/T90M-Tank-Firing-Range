@@ -331,7 +331,87 @@ function buildSkirtRails(hull) {
 
   /* ---- rear slat sections: built per side (photos 2397 left / 2401 right differ), always modelled at x > 0, right side mirrored ---- */
   for (const sd of ['L', 'R']) { const bs = new Batch(); grSlatDetails(bs, sd); grBuildMirrored(bs, g, 'grSlat' + sd, true, sd); }
+  /* ---- the unditching log on the left skirts (left side only; it comes off with the skirts) ---- */
+  { const bl = new Batch(); grLogDetails(bl); grBuildMirrored(bl, g, 'grLog', true, 'L'); }
   return g;
+}
+
+/* ---- the T-90M's unditching (self-recovery) log: a painted timber carried on the outer face of the LEFT upper skirt panels (the stern, where the T-72 / T-90A
+   carry it, is taken by the fuel barrels).  Photo 2397: it covers ~3/4 of the 0.325 m panel height - its top 0.065 below the panel top, its underside on the
+   seam - so it is ~0.24 thick; it runs from panel 1 back to the front post of the slat section, a steel cap on each end, three straps on brackets bolted to
+   the panels.  Its top (1.27) is under everything the turret sweeps at any yaw (the net's lowest row 1.37, the bustle floor 1.425). ---- */
+const GR_LOG = { x: 1.948, y: 1.148, z0: 2.20, z1: -1.185, r0: 0.113, r1: 0.127, straps: [1.74, 0.78, -0.74] };
+/** the trunk's surface as a deterministic field: centre-line offset axis(s) and radius r(s, th), s = 0 front (top end) .. 1 rear (butt end), th = 0 outward (+x),
+ *  PI/2 up.  Taper and slow swell along it, an oval / lumpy section that turns along the trunk, knots (bosses, some with a pit), sawn-off branch stubs, drying
+ *  checks and the grain ridges that show through the paint. */
+function grLogField() {
+  const g = new RNG(240617), L = GR_LOG.z0 - GR_LOG.z1;
+  const knots = []; for (let i = 0; i < 18; i++) knots.push({ s: g.range(0.04, 0.96), th: g.range(0, TAU), h: g.range(0.005, 0.012), a: g.range(0.024, 0.05), pit: g.chance(0.5), stub: false });
+  for (let i = 0; i < 4; i++) knots.push({ s: g.range(0.08, 0.92), th: g.range(0, TAU), h: g.range(0.014, 0.022), a: g.range(0.022, 0.032), pit: false, stub: true });
+  const checks = []; for (let i = 0; i < 4; i++) checks.push({ s0: g.range(0.03, 0.35), s1: g.range(0.5, 0.97), th: g.range(0, TAU), d: g.range(0.004, 0.007), drift: g.range(-0.6, 0.6) });
+  const ph = [0, 1, 2, 3, 4, 5, 6, 7].map(() => g.range(0, TAU)), bx = g.range(-1, 1), by = g.range(-1, 1);
+  const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+  return {
+    L,
+    axis: (s) => [0.007 * bx * Math.sin(PI * s + ph[5]), 0.006 * by * Math.sin(1.6 * PI * s + ph[6])],          // a slightly crooked trunk
+    r(s, th) {
+      const R = GR_LOG.r0 + (GR_LOG.r1 - GR_LOG.r0) * s;
+      const k = 1 + 0.022 * Math.sin(2.3 * TAU * s + ph[0]) + 0.012 * Math.sin(5.1 * TAU * s + ph[1]) + 0.03 * Math.cos(2 * (th - ph[2] - 1.1 * s)) + 0.014 * Math.cos(3 * (th - ph[3] + 0.8 * s));
+      let d = 0.0019 * Math.sin(13 * th + 5 * Math.sin(2.6 * s + ph[4])) + 0.0013 * Math.sin(23 * th + 7 * Math.sin(4.1 * s + ph[7])) + 0.0007 * Math.sin(31 * th + 11 * s);
+      for (const q of knots) {
+        const u = wrap(th - q.th) * R, v = (s - q.s) * L, e = (u * u + 0.6 * v * v) / (q.a * q.a); if (e >= 9) continue;
+        d += q.stub ? q.h * Math.min(1, 1.25 * Math.exp(-e * e)) : q.h * Math.exp(-e) - (q.pit ? 1.6 * q.h * Math.exp(-6 * e) : 0);      // a stub: a flat-topped boss
+      }
+      for (const c of checks) { if (s <= c.s0 || s >= c.s1) continue; const u = wrap(th - c.th - c.drift * (s - c.s0)) * R; d -= c.d * Math.sin(PI * (s - c.s0) / (c.s1 - c.s0)) * Math.exp(-(u * u) / 3.0e-5); }
+      return R * k + d;
+    }
+  };
+}
+/** the trunk: N vertices round x M rings from the front end to the rear end, open ends (the steel caps close them) */
+function grLogGeo(F, N = 72, M = 190) {
+  const { x, y, z0, z1 } = GR_LOG, pos = [], idx = [];
+  for (let j = 0; j <= M; j++) { const s = j / M, z = z0 + (z1 - z0) * s, [ax, ay] = F.axis(s); for (let i = 0; i < N; i++) { const th = i / N * TAU, r = F.r(s, th); pos.push(x + ax + Math.cos(th) * r, y + ay + Math.sin(th) * r, z); } }
+  for (let j = 0; j < M; j++) for (let i = 0; i < N; i++) { const a = j * N + i, b = j * N + (i + 1) % N; idx.push(a, a + N, b, b, a + N, b + N); }
+  const geo = new BufferGeometry(); geo.setAttribute('position', new Float32BufferAttribute(pos, 3)); geo.setIndex(idx); geo.computeVertexNormals(); return geo;
+}
+/** a flat steel strap round the trunk at station s (width w, thickness t), drawn tight over the highest point of the lumpy section under it */
+function grLogBand(F, s, w, t, N = 72) {
+  const { x, y, z0, z1 } = GR_LOG, pos = [], idx = [], [ax, ay] = F.axis(s), zc = z0 + (z1 - z0) * s, rr = [];
+  for (let i = 0; i < N; i++) { const th = i / N * TAU; let m = 0; for (let k = -2; k <= 2; k++) m = Math.max(m, F.r(s + k * w / 4 / F.L, th)); rr.push(m); }
+  const ring = (z, dr) => { const b0 = pos.length / 3; for (let i = 0; i < N; i++) { const th = i / N * TAU; pos.push(x + ax + Math.cos(th) * (rr[i] + dr), y + ay + Math.sin(th) * (rr[i] + dr), z); } return b0; };
+  const oF = ring(zc + w / 2, t), oR = ring(zc - w / 2, t), iF = ring(zc + w / 2, 0.0005), iR = ring(zc - w / 2, 0.0005);
+  const quad = (A, B) => { for (let i = 0; i < N; i++) { const a = A + i, b = A + (i + 1) % N; idx.push(a, B + i, b, b, B + i, B + (i + 1) % N); } };
+  quad(oF, oR); quad(iF, oF); quad(oR, iR);                                      // outer face, front edge, rear edge
+  const geo = new BufferGeometry(); geo.setAttribute('position', new Float32BufferAttribute(pos, 3)); geo.setIndex(idx); geo.computeVertexNormals(); return geo;
+}
+function grLogDetails(b) {
+  const F = grLogField(), { x, y, z0, z1 } = GR_LOG, L = F.L, PX = GR.skX;
+  const rMax = (s0, s1) => { let m = 0; for (let j = 0; j <= 10; j++) { const s = s0 + (s1 - s0) * j / 10; for (let i = 0; i < 48; i++) m = Math.max(m, F.r(s, i / 48 * TAU)); } return m; };
+  b.tag('gr_log', { cn: '侧自救圆木', kind: 'heavy', mount: GR_LOG.straps.map(z => [PX + 0.02, y - 0.12, z, 0.08]) });       // held by its three brackets on the panels
+  b.add('paint', grLogGeo(F));
+  // steel end caps (a cup over each end: sleeve, domed end plate, rolled rim band)
+  for (const [zEnd, sgn, len] of [[z0, 1, 0.10], [z1, -1, 0.15]]) {
+    const sE = zEnd === z0 ? 0 : 1, sIn = sE + sgn * len / L, [ax, ay] = F.axis(sE), rc = rMax(Math.min(sE, sIn), Math.max(sE, sIn)) + 0.004, zc = zEnd - sgn * len / 2;
+    b.add('paint', new CylinderGeometry(rc, rc, len, 44, 1, true), M4(x + ax, y + ay, zc, PI / 2, 0, 0));
+    b.add('paint', lathe([[0, 0], [rc + 0.002, 0], [rc - 0.005, 0.010], [rc * 0.6, 0.018], [0, 0.021]], 44), M4(x + ax, y + ay, zEnd, sgn * PI / 2, 0, 0));
+    b.add('paint', new CylinderGeometry(rc + 0.006, rc + 0.006, 0.026, 44, 1, true), M4(x + ax, y + ay, zEnd - sgn * (len - 0.013), PI / 2, 0, 0));
+  }
+  // three straps on angle brackets bolted to the panels (over the seam stiffener)
+  for (const zk of GR_LOG.straps) {
+    const s = (z0 - zk) / L, [ax, ay] = F.axis(s), xo = x + ax, yo = y + ay;
+    let rBot = 0; for (let k = -2; k <= 2; k++) rBot = Math.max(rBot, F.r(s + k * 0.009 / L, -PI / 2));
+    const yb = yo - rBot - 0.004, xe = xo + 0.10;                                                                // shelf top = underside of the strap
+    b.add('paint', grLogBand(F, s, 0.036, 0.004));
+    b.add('paint', grBoxG(0.010, 0.115, 0.075, PX + 0.015, yb + 0.035, zk));                                   // flat on the panel
+    b.add('paint', grBoxG(xe - PX - 0.01, 0.010, 0.075, (PX + 0.01 + xe) / 2, yb - 0.005, zk));                // shelf under the trunk
+    b.add('paint', grBoxG(0.010, 0.035, 0.075, xe - 0.005, yb + 0.0125, zk));                                  // its outer lip (clear of the trunk)
+    for (const dz of [-0.024, 0.024]) b.add('darkSteel', grCylX(0.009, 0.010, 0.010, PX + 0.025, yb + 0.065, zk + dz, 6));   // bolts in the panel
+    for (const sg of [-1, 1]) b.add('darkSteel', grCylY(0.008, 0.008, 0.012, xo + sg * 0.085, yb + 0.004, zk, 6));         // the strap's bolts in the shelf
+    const tb = 0.55, rb = F.r(s, tb) + 0.012;                                                                     // tensioning buckle on the upper outboard side
+    b.add('paint', grBoxG(0.020, 0.040, 0.046, xo + Math.cos(tb) * rb, yo + Math.sin(tb) * rb, zk, 0, 0, tb));
+    b.add('darkSteel', grCylZ(0.006, 0.062, xo + Math.cos(tb) * (rb + 0.006), yo + Math.sin(tb) * (rb + 0.006), zk, 6));
+  }
+  b.tag();
 }
 
 function grSlatDetails(b, sd) {
