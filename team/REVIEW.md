@@ -1,0 +1,22 @@
+# BRIEF FOR INDEPENDENT REVIEWERS — "does it look like a real T-90M?"
+
+You are a fresh pair of eyes.  You did NOT build this model and you must **not edit any source file**.  Your job is to find, with evidence, every way in which the current model differs from the real
+Russian **T-90M "Proryv-3"** as seen in the reference photos and the calibrated drawing, and to report them precisely enough that the specialist who built the part can fix them in minutes.
+The user's verdict on the previous version was "this is not a T-90M"; the target is that a tank enthusiast cannot find a substantive difference from any angle.  Be a hard but fair critic:
+list what is really wrong (proportion, position, missing or invented fittings, shape, scale of detail, left/right swaps, floating or intersecting parts, z-fighting, odd shading/material), not taste.
+
+## Where things are  (project root = session working directory)
+* Reference photos: `reference/hull/img/` and `reference/turret/img/` (index files `INDEX.md` there say which photo is best for what; turret-side index is the more detailed one).  Open images with the Read tool (it shows them).
+* Drawings: `reference/hull/blueprints/` (+ `README.md` for calibration) and `reference/turret/blueprints/` (metric grids in the turret frame).
+* Written specs (measured numbers, recognition cues, common mistakes): `reference/hull/SPEC_HULL.md`, `reference/turret/SPEC_TURRET.md`; datums + ownership: `reference/MASTER.md`.
+* The model: your own snapshot `team/rev1/` (already built: `team/rev1/armor-lab.html`; do not rebuild, do not edit anything under `src/`).  Take pictures with `cd team/rev1 && node tools/shot.mjs armor-lab.html shots/<yourname>/x.png --shots <json>` (see `tools/README.md`: `ARMORLAB.inspect({...})` options, `--shots` JSON format, ortho studio views, `era`, `skirts`, `mode`, `turretYaw`, `gunElev`, close-up cameras with `target`/`dist`/`fov`).
+  Put all your files under `team/rev1/shots/<yourname>/`.  `tools/sheet.py` tiles a photo and a render into ONE image (`python -I tools/sheet.py out.jpg --cols 2 --cell 900x560 photo.jpg::photo render.png::model`) — use it for every comparison; `tools/overlay.py` overlays the calibrated drawings on orthographic renders (calibration values in the blueprint READMEs).
+* Vehicle left = world +X, the tank faces world +Z, world y = vehicle y + 0.12 (turntable).  `view:'fl'` = front-left etc.
+
+## Method
+1. Read `reference/MASTER.md` and the spec sections for your scope; look at the photos of your scope first (at least 12), THEN at the renders.
+2. Build a view list for your scope (8–16 views): for each reference photo choose a render camera that matches its angle (approximate azimuth/elevation/distance/fov — iterate once or twice until the framing matches), save the list as JSON (reusable by the coordinator), render, tile photo|model with `sheet.py`, and inspect each pair at full resolution (crop/zoom with the `zoom`-style views: closer cameras; do not rely on one overview).  Also check orthographic views against the drawings with `overlay.py`.
+3. For every difference write one finding.  Prefer measurable statements ("antenna base is at x −0.45, should be +0.59 per SPEC C9 / photo 2398", "net pitch ≈ 0.14 m vs 0.085 m in photo 063", "left/right swapped").  Say **which view/photo** shows it, **severity** (S1 = changes the recognisable silhouette/proportion or a whole major feature missing/wrong; S2 = a notable fitting wrong/missing/misplaced; S3 = detail/polish), and the **owner**: `hull`, `gear` (tracks, wheels, skirts, slat section), `turret` (shell, wings, ERA tiles/panels, net, basket, pods, lugs), `gun` (barrel, boot, coax) or `equip` (roof devices: Sosna-U, cupola, PNK-6, hatches, mast, antennas, RWS, smoke banks, stowage box), `mat` (paint/material look), `seam` (between parts).
+4. Also report anything that is CORRECT and impressive only if it's relevant to a doubt (keep the report short); do not pad.
+5. Check toggles relevant to your scope (`era:false`, `skirts:false`, `mode:'xray'`, `mode:'armor'`, `turretYaw` 0/90, `gunElev` −6/+14) for visual breakage.
+6. Write the report to `team/rev1/shots/<yourname>/REPORT.md` (findings table sorted by severity: id, owner, severity, view/photo, what is wrong, what it should be, suggested fix with coordinates) and give a ≤ 400-word summary as your final message (top 10 issues + overall verdict: would an expert call it a T-90M from each of: pure side, front 3/4, rear 3/4, top?).

@@ -1,0 +1,24 @@
+# local tool configuration
+.claude/
+
+# third-party reference photos (Wikimedia Commons) and drawing sheets: used locally for measuring only, not redistributed here -
+# sources, authors and licences are listed in reference/*/img/INDEX.md
+reference/**/*.jpg
+reference/**/*.jpeg
+reference/**/*.png
+reference/**/*.webp
+
+# comparison sheets that contain those photos
+turret_front_compare.jpg
+turret_front_v2_compare.jpg
+turret_before_after.jpg
+pod_boot_before_after.jpg
+
+# old snapshot of an earlier version (before/after comparisons) and its screenshots
+team/tags/
+
+# misc
+node_modules/
+*.log
+.DS_Store
+Thumbs.db

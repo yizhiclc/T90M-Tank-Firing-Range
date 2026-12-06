@@ -1,0 +1,24 @@
+# PART BRIEF — INTERIOR MODULES  (working copy `team/interior/`, prefix `iv`)
+
+Read first: `team/COMMON.md` (rules, toolbox, verification, report format — sections about plates/ERA/shell parts do not concern you), `reference/MASTER.md` (datums/frames), `reference/CONTEXT.md`, `tools/README.md`.
+Reference for the real vehicle: `reference/hull/SPEC_HULL.md` (hull), `reference/turret/SPEC_TURRET.md` (turret, gun) — both give outer dimensions only; interior layout is "T-72/T-90 family" knowledge (below).
+
+## Situation
+The hull, turret, gun and running gear have just been rebuilt (hull 6.70 m long, flat roof y 1.38, belly 0.47; turret = low arrow-head shell whose roof is only 0.60 m above the ring plane y 1.425; gun axis 0.277 above the ring plane; trunnion z 0.90 in the turret frame).
+Your working copy still holds the OLD interior (positions for the old, taller turret and the old hull). Every module must be refitted so that it lies **inside the real shells**, the X-ray view looks plausible and the damage simulation keeps working.
+
+## Files you own
+`src/40e_modules.js` (`MODULE_DEFS`, `crewShapes`, `AMMO_DEF_TOTAL`), `src/42_interior.js` (visuals, `buildInteriorStructure`, `buildInterior`, `updateModulesWorld`, `setModuleLook`).  You may add `42h_*.js` etc.  Prefix of new top-level names: `iv`.
+
+## Contract with the simulator (do not break)
+* Module fields read by `61_sim.js` / `70_replay.js` / `80_ui.js`: `id, cn, en, type ('crew'|'ammo'|'fuel'|'engine'|'radiator'|'trans'|'breech'), frame ('hull'|'turret'|'gun'), hp, res, rounds, shapes | pose`; shape kinds `{t:'cap',a,b,r} | {t:'sph',c,r} | {t:'box',c,h} | {t:'cyl',a,b,r}` in the frame named by `frame`.
+  Hard-coded ids that MUST exist: **`engine`**, **`amC`** (carousel autoloader; 22 rounds; its detonation blows the turret off) — everything else may be renamed/added/removed.  Crew = 3 modules of type `crew` with `pose:[hip, chest, head, knee, ankle]`.  `AMMO_DEF_TOTAL` is the sum of `rounds` (HUD).
+* Total ammo ≈ 43 rounds: carousel 22 + hull racks + turret rear niche (no ammunition in the outside basket).  Fuel: internal tanks + the external **stern barrels** (2 transverse + 1 on the left rear deck — see SPEC_HULL E3: barrel A x −0.94…0, B x 0…+0.94, axis along X, centre z −3.54, y 1.45, d 0.60; barrel C axis along Z at x +1.05, y 1.70, z −2.85, length 1.05, d 0.62).  There are **no fender fuel tanks** on the T-90M.
+* Shapes are the hit volumes: keep them tight and inside the armour (`TANK.solids` bounds are available at runtime: `ARMORLAB.TANK.solids`, `ARMORLAB.describe(id)`).
+
+## What to do
+1. **Fit check first**: render X-ray (`ARMORLAB.inspect({mode:'xray', …})`) from several views and in orthographic studio side/top/front views; list which modules/structure lie outside or intersect the new plates.  The turret interior is very flat: crew heads sit under the hatches (gunner hatch (+0.50, −0.85), commander cupola (−0.72, −0.75) in the turret frame); ring plane y = 0 is the turret floor level at the ring, crew legs go down into the hull.
+2. **Refit module data** (`MODULE_DEFS`): driver (hull front centre, head under the round hatch z ≈ 1.40, y ≈ 1.2), gunner left / commander right in the turret, carousel autoloader under the ring (centre z = 0.167 hull, radius ≈ 0.80 – 0.85, between floor y ≈ 0.55 and the turret floor ≈ 1.0 — check against the belly 0.47 and ring plane 1.425), hull racks (front right/left), turret rear niche rounds (flat rack on the turret floor behind the ring, z −0.9 … −2.2, y 0.0 … 0.30, within the narrowing shell), internal fuel (front-left tank beside the driver, side/rear tanks), the 3 external stern barrels, **V-92S2F engine transversely in the rear compartment** (z −1.4 … −3.2), radiator/air-filter, transmission at the rear (output shafts to the sprockets at z −2.57, y 0.767, x ±1.437), the 125 mm breech/rammer in the gun frame (breech face turret z −0.42 → gun frame z −1.32; breech block ≈ 0.46 long).
+3. **Refit visuals** (`42_interior.js`): the structure (hull floor, driver's seat/levers/panel, turret floor ring/basket, seats, sight heads, handwheels, control panels, engine-compartment frames) must match the new positions and the real layout (a few more believable items are welcome: fire-extinguisher bottles, shell-feed chute, driver periscopes, breech guard, seat backs).  Carousel visual: 22 rounds on two levels as before but with real radius/height.  The engine visual: transverse 12-cylinder V block, oil cooler, fan duct.  Keep triangle count modest (≤ 60k total interior).
+4. Checks: smoke test `errors: []` (includes "every module inside the vehicle bounding box"), X-ray/armor-mode views look right from all sides, replay of a few shots through the interior still works (use `ARMORLAB.fireShot`/`simulateShot` from `--eval`; see `tools/smoke_eval.js`).
+Report per COMMON.md §4 (≤ 300 words).
